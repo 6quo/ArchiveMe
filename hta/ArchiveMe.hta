@@ -1,0 +1,1460 @@
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ArchiveMe</title>
+<HTA:APPLICATION
+    APPLICATIONNAME="ArchiveMe"
+    BORDER="thick"
+    BORDERSTYLE="normal"
+    CAPTION="yes"
+    MAXIMIZEBUTTON="yes"
+    MINIMIZEBUTTON="yes"
+    SYSMENU="yes"
+    SCROLL="auto"
+    SINGLEINSTANCE="yes"
+    WINDOWSTATE="normal"
+    SHOWINTASKBAR="yes"
+    NAVIGABLE="yes"
+/>
+<style>
+* { box-sizing: border-box; }
+html { background: #ffffff; }
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #003DA5 0%, #0052CC 100%);
+    margin: 0;
+    padding: 20px;
+    font-size: 17px;
+    transition: background 0.3s ease;
+}
+body.dark-mode { background: linear-gradient(135deg, #0a1a3d 0%, #001947 100%); }
+.container {
+    background: white;
+    border-radius: 10px;
+    padding: 35px;
+    padding-bottom: 120px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    max-width: 100%;
+    margin: 0 auto;
+    transition: background 0.3s ease, color 0.3s ease;
+    position: relative;
+}
+body.dark-mode .container {
+    background: #1e1e1e;
+    color: #e0e0e0;
+}
+.dark-mode-toggle {
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    z-index: 1000;
+}
+.dark-mode-btn {
+    background: #10B981;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: bold;
+    transition: all 0.3s;
+}
+.dark-mode-btn:hover {
+    background: #059669;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(16,185,129,0.2);
+}
+body.dark-mode .dark-mode-btn {
+    background: #10B981;
+}
+body.dark-mode .dark-mode-btn:hover {
+    background: #059669;
+}
+h2 {
+    color: #003DA5;
+    margin-top: 0;
+    border-bottom: 3px solid #003DA5;
+    padding-bottom: 14px;
+    padding-right: 140px;
+    font-size: 28px;
+}
+body.dark-mode h2 {
+    color: #60A5FA;
+    border-bottom-color: #60A5FA;
+}
+h3 {
+    color: #1F2937;
+    margin-bottom: 14px;
+    margin-top: 20px;
+    font-size: 20px;
+    font-weight: 600;
+}
+body.dark-mode h3 {
+    color: #D1D5DB;
+}
+.section { margin-bottom: 24px; }
+.compression-container {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.compression-select { flex: 1; min-width: 250px; }
+.size-boxes { display: flex; gap: 15px; flex-wrap: wrap; }
+.backup-size-display {
+    background: #EFF6FF;
+    border: 2px solid #BFDBFE;
+    padding: 12px 20px;
+    border-radius: 7px;
+    font-weight: 600;
+    color: #1E40AF;
+    white-space: nowrap;
+    min-width: 150px;
+    text-align: center;
+}
+body.dark-mode .backup-size-display {
+    background: #1e3a8a;
+    border-color: #3b82f6;
+    color: #93c5fd;
+}
+.compressed-size-display {
+    background: #F0FDF4;
+    border: 2px solid #BBF7D0;
+    padding: 12px 20px;
+    border-radius: 7px;
+    font-weight: 600;
+    color: #166534;
+    white-space: nowrap;
+    min-width: 150px;
+    text-align: center;
+}
+body.dark-mode .compressed-size-display {
+    background: #064e3b;
+    border-color: #10b981;
+    color: #6ee7b7;
+}
+.estimated-time-display {
+    background: #FFFBEB;
+    border: 2px solid #FCD34D;
+    padding: 12px 20px;
+    border-radius: 7px;
+    font-weight: 600;
+    color: #B45309;
+    white-space: nowrap;
+    min-width: 150px;
+    text-align: center;
+}
+body.dark-mode .estimated-time-display {
+    background: #78350f;
+    border-color: #f59e0b;
+    color: #fcd34d;
+}
+.checkbox-columns {
+    width: 100%;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+.checkbox-item {
+    float: left;
+    width: 19%;
+    margin-right: 1%;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    background: #F3F4F6;
+    border-radius: 7px;
+    transition: all 0.3s ease;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+body.dark-mode .checkbox-item {
+    background: #2a2a2a;
+}
+.checkbox-item:hover {
+    background: #E5E7EB;
+}
+body.dark-mode .checkbox-item:hover {
+    background: #353535;
+}
+.checkbox-item.selected {
+    background: #DBEAFE;
+    border-left: 4px solid #003DA5;
+    padding-left: 6px;
+}
+body.dark-mode .checkbox-item.selected {
+    background: #1e3a8a;
+    border-left-color: #003DA5;
+}
+.checkbox-item input {
+    margin-right: 8px;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.checkbox-item label {
+    cursor: pointer;
+    user-select: none;
+    line-height: 1.3;
+    font-size: 13px;
+    vertical-align: middle;
+}
+.item-name {
+    font-weight: 600;
+    color: #333;
+    font-size: 13px;
+}
+body.dark-mode .item-name {
+    color: #e0e0e0;
+}
+.item-path {
+    color: #1E40AF;
+    font-size: 9px;
+    font-family: 'Courier New', monospace;
+    background: #EFF6FF;
+    padding: 2px 4px;
+    border-radius: 3px;
+    display: none;
+    margin-top: 3px;
+    margin-left: 20px;
+    word-wrap: break-word;
+}
+body.dark-mode .item-path {
+    color: #93c5fd;
+    background: #1e3a8a;
+}
+.item-path.visible {
+    display: block;
+}
+.custom-folder {
+    padding: 12px;
+    margin: 7px 0;
+    background: #FEE2E2;
+    border-radius: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+body.dark-mode .custom-folder {
+    background: #7f1d1d;
+}
+.custom-folder-label {
+    flex: 1;
+    padding: 6px 14px;
+    font-size: 15px;
+    color: #DC2626;
+    word-break: break-all;
+}
+body.dark-mode .custom-folder-label {
+    color: #FCA5A5;
+}
+.destination-path {
+    padding: 14px;
+    background: #EFF6FF;
+    border: 2px solid #BFDBFE;
+    border-radius: 7px;
+    margin: 14px 0;
+    font-size: 16px;
+    color: #333;
+    word-break: break-all;
+}
+body.dark-mode .destination-path {
+    background: #1a2e5a;
+    border-color: #3b82f6;
+    color: #dbeafe;
+}
+.backup-name-card {
+    background: linear-gradient(135deg, #003DA5 0%, #0052CC 100%);
+    border-radius: 12px;
+    padding: 25px;
+    margin: 14px 0;
+    box-shadow: 0 4px 15px rgba(0,61,165,0.2);
+    min-height: 120px;
+}
+body.dark-mode .backup-name-card {
+    background: linear-gradient(135deg, #001947 0%, #0a1a3d 100%);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+.backup-name-display {
+    background: white;
+    border-radius: 8px;
+    padding: 20px 25px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Courier New', monospace;
+    font-size: 22px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-bottom: 15px;
+}
+body.dark-mode .backup-name-display {
+    background: #2a2a2a;
+    color: #e0e0e0;
+}
+.backup-name-display:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.backup-name-icon {
+    font-size: 28px;
+}
+.backup-name-text {
+    flex: 1;
+    color: #333;
+}
+body.dark-mode .backup-name-text {
+    color: #e0e0e0;
+}
+.backup-name-extension {
+    color: #003DA5;
+    font-size: 20px;
+}
+body.dark-mode .backup-name-extension {
+    color: #60A5FA;
+}
+.backup-name-actions {
+    display: flex;
+    gap: 10px;
+}
+.btn-name-action {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.95);
+    color: #003DA5;
+    padding: 12px 20px;
+    border: 2px solid #003DA5;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+body.dark-mode .btn-name-action {
+    background: rgba(42, 42, 42, 0.95);
+    color: #60A5FA;
+    border-color: #60A5FA;
+}
+.btn-name-action:hover {
+    background: #003DA5;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,61,165,0.2);
+}
+body.dark-mode .btn-name-action:hover {
+    background: #003DA5;
+    color: white;
+}
+.disk-space {
+    padding: 12px;
+    background: #F0FDF4;
+    border-left: 4px solid #10B981;
+    border-radius: 5px;
+    margin: 10px 0;
+    font-size: 15px;
+    color: #166534;
+    font-weight: 600;
+}
+body.dark-mode .disk-space {
+    background: #064e3b;
+    color: #6ee7b7;
+}
+.disk-space-warning {
+    background: #FFFBEB;
+    border-left-color: #F59E0B;
+    color: #B45309;
+}
+body.dark-mode .disk-space-warning {
+    background: #78350f;
+    color: #fcd34d;
+}
+.disk-space-error {
+    background: #FEE2E2;
+    border-left-color: #DC2626;
+    color: #991B1B;
+}
+body.dark-mode .disk-space-error {
+    background: #7f1d1d;
+    color: #FCA5A5;
+}
+.progress-container {
+    display: none;
+    background: #EFF6FF;
+    border: 2px solid #BFDBFE;
+    border-radius: 10px;
+    padding: 20px;
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    z-index: 9999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+body.dark-mode .progress-container {
+    background: #1e3a8a;
+    border-color: #3b82f6;
+}
+.progress-container.active {
+    display: block;
+}
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+.progress-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #1E40AF;
+}
+body.dark-mode .progress-title {
+    color: #93c5fd;
+}
+.progress-timer {
+    font-size: 18px;
+    font-weight: bold;
+    color: #B45309;
+    background: #FFFBEB;
+    padding: 8px 16px;
+    border-radius: 5px;
+    font-family: 'Courier New', monospace;
+}
+body.dark-mode .progress-timer {
+    background: #78350f;
+    color: #fcd34d;
+}
+.progress-bar-container {
+    width: 100%;
+    height: 30px;
+    background: #ddd;
+    border-radius: 15px;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+body.dark-mode .progress-bar-container {
+    background: #333;
+}
+.progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #003DA5 0%, #0052CC 100%);
+    width: 0%;
+    transition: width 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+}
+.progress-status {
+    font-size: 15px;
+    color: #666;
+    text-align: center;
+    margin-top: 10px;
+    white-space: pre-line;
+}
+body.dark-mode .progress-status {
+    color: #999;
+}
+button {
+    padding: 14px 22px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: bold;
+    transition: all 0.3s;
+}
+.btn-refresh {
+    background: #10B981;
+    color: white;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+.btn-refresh:hover {
+    background: #059669;
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px rgba(16,185,129,0.2);
+}
+.btn-buttons-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    clear: both;
+    width: 100%;
+    height: 64px;
+}
+
+.btn-select-all,
+.btn-toggle-paths,
+.folder-counter-box {
+    flex: 1;
+    border: none;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 18px;
+    padding: 0;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.btn-select-all,
+.btn-toggle-paths {
+    background: #6B7280;
+    color: white;
+}
+
+.btn-select-all:hover,
+.btn-toggle-paths:hover {
+    background: #4B5563;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(107,114,128,0.2);
+}
+
+.folder-counter-box {
+    background: #003DA5;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+}
+
+body.dark-mode .folder-counter-box {
+    background: #0052CC;
+}
+
+.folder-counter-box.limit-warning {
+    background: #DC2626;
+}
+
+body.dark-mode .folder-counter-box.limit-warning {
+    background: #B91C1C;
+}
+
+.folder-counter-box:hover {
+    transform: translateY(-2px);
+}
+
+.btn-add {
+    background: #10B981;
+    color: white;
+    width: 100%;
+}
+.btn-add:hover {
+    background: #059669;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(16,185,129,0.2);
+}
+.btn-change-dest {
+    background: #6B7280;
+    color: white;
+    width: 100%;
+}
+.btn-change-dest:hover {
+    background: #4B5563;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(107,114,128,0.2);
+}
+.btn-remove {
+    background: #DC2626;
+    color: white;
+    padding: 7px 14px;
+    font-size: 14px;
+}
+.btn-remove:hover {
+    background: #B91C1C;
+}
+.btn-backup {
+    background: #003DA5;
+    color: white;
+    width: 100%;
+    padding: 18px;
+    font-size: 18px;
+    margin-top: 14px;
+}
+.btn-backup:hover {
+    background: #002D7A;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(0,61,165,0.2);
+}
+.btn-backup:disabled {
+    background: #D1D5DB;
+    cursor: not-allowed;
+    transform: none;
+}
+.btn-cancel {
+    background: #9CA3AF;
+    color: white;
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+}
+.btn-cancel:hover {
+    background: #6B7280;
+}
+input[type="text"], input[type="number"] {
+    width: 95%;
+    padding: 14px;
+    border: 2px solid #ddd;
+    border-radius: 7px;
+    font-size: 16px;
+}
+body.dark-mode input[type="text"],
+body.dark-mode input[type="number"] {
+    background: #2a2a2a;
+    border-color: #444;
+    color: #e0e0e0;
+}
+input[type="text"]:focus,
+input[type="number"]:focus {
+    border-color: #003DA5;
+    outline: none;
+}
+select {
+    width: 100%;
+    padding: 14px;
+    border: 2px solid #ddd;
+    border-radius: 7px;
+    font-size: 16px;
+    cursor: pointer;
+    background: white;
+}
+body.dark-mode select {
+    background: #2a2a2a;
+    border-color: #444;
+    color: #e0e0e0;
+}
+select:focus {
+    border-color: #003DA5;
+    outline: none;
+}
+.custom-folders-list {
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 14px;
+}
+.success-box {
+    background: #F0FDF4;
+    border-left: 4px solid #10B981;
+    padding: 16px;
+    margin: 14px 0;
+    border-radius: 7px;
+    font-size: 15px;
+    color: #166534;
+}
+body.dark-mode .success-box {
+    background: #064e3b;
+    border-left-color: #10B981;
+    color: #6ee7b7;
+}
+.warning-box {
+    background: #FEE2E2;
+    border-left: 4px solid #DC2626;
+    padding: 16px;
+    margin: 14px 0;
+    border-radius: 7px;
+    font-size: 15px;
+    color: #991B1B;
+}
+body.dark-mode .warning-box {
+    background: #7f1d1d;
+    border-left-color: #DC2626;
+    color: #FCA5A5;
+}
+.feature-badge {
+    display: inline-block;
+    background: #10B981;
+    color: white;
+    padding: 5px 12px;
+    border-radius: 5px;
+    font-size: 14px;
+    margin-left: 7px;
+}
+.item-size {
+    color: #B45309;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 6px;
+    background: #FFFBEB;
+    border-radius: 3px;
+    white-space: nowrap;
+    margin-left: 8px;
+}
+body.dark-mode .item-size {
+    background: #78350f;
+    color: #fcd34d;
+}
+.clearfix::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+</style>
+
+<script language="VBScript">
+Dim customFolders()
+Dim folderCount, destinationPath, destinationFolder, objShellGlobal, objFSOGlobal
+Dim totalSizeBytes, showPaths, scriptPath, scriptDir, timerStartTime, timerIntervalId
+
+folderCount = 0
+totalSizeBytes = 0
+showPaths = False
+timerStartTime = 0
+timerIntervalId = 0
+ReDim customFolders(0)
+
+Set objShellGlobal = CreateObject("WScript.Shell")
+Set objFSOGlobal = CreateObject("Scripting.FileSystemObject")
+destinationFolder = objShellGlobal.ExpandEnvironmentStrings("%USERPROFILE%") & "\Desktop"
+destinationPath = destinationFolder & "\backup_" & GetTimestamp() & ".zip"
+
+scriptPath = document.location.href
+scriptPath = Replace(scriptPath, "file:///", "")
+scriptPath = Replace(scriptPath, "file://", "")
+scriptPath = Replace(scriptPath, "/", "\")
+scriptPath = Unescape(scriptPath)
+scriptDir = objFSOGlobal.GetParentFolderName(scriptPath)
+
+Function SanitizeFilename(filename)
+    Dim cleaned, dangerousChars, i
+    cleaned = filename
+    dangerousChars = Array(Chr(34), "&", "|", ">", "<", "^", "%", "!", "(", ")", "[", "]", "{", "}", "$", "`", ";", vbCrLf, vbCr, vbLf)
+    For i = 0 To UBound(dangerousChars)
+        cleaned = Replace(cleaned, dangerousChars(i), "")
+    Next
+    If Len(cleaned) > 200 Then
+        cleaned = Left(cleaned, 200)
+    End If
+    If Trim(cleaned) = "" Then
+        cleaned = "backup_" & GetTimestamp()
+    End If
+    SanitizeFilename = cleaned
+End Function
+
+Function IsPathSafe(path)
+    Dim dangerousPaths, i, upperPath
+    upperPath = UCase(path)
+    dangerousPaths = Array("C:\WINDOWS\SYSTEM32", "C:\WINDOWS\SYSWOW64", "C:\PROGRAM FILES\WINDOWS", "C:\WINDOWS\WINSXS", "C:\$WINDOWS", "C:\PERFLOGS")
+    For i = 0 To UBound(dangerousPaths)
+        If InStr(1, upperPath, dangerousPaths(i), 1) > 0 Then
+            IsPathSafe = False
+            Exit Function
+        End If
+    Next
+    IsPathSafe = True
+End Function
+
+Function GetSecureTempFilename()
+    Randomize Timer
+    GetSecureTempFilename = ".exclude_" & GetTimestamp() & "_" & Int(Rnd() * 99999) & ".tmp"
+End Function
+
+Function GetTimestamp()
+    Dim d
+    d = Now
+    GetTimestamp = Year(d) & Right("0" & Month(d), 2) & Right("0" & Day(d), 2) & "_" & Right("0" & Hour(d), 2) & Right("0" & Minute(d), 2) & Right("0" & Second(d), 2)
+End Function
+
+Function FormatSize(bytes)
+    Dim kb, mb, gb
+    kb = bytes / 1024
+    mb = kb / 1024
+    gb = mb / 1024
+    If gb >= 1 Then
+        FormatSize = Round(gb, 2) & " GB"
+    ElseIf mb >= 1 Then
+        FormatSize = Round(mb, 1) & " MB"
+    ElseIf kb >= 1 Then
+        FormatSize = Round(kb, 0) & " KB"
+    Else
+        FormatSize = bytes & " B"
+    End If
+End Function
+
+Function GetCompressionRatio(compressionLevel)
+    Select Case compressionLevel
+        Case "0" : GetCompressionRatio = 1.0
+        Case "1" : GetCompressionRatio = 0.75
+        Case "3" : GetCompressionRatio = 0.55
+        Case "5" : GetCompressionRatio = 0.40
+        Case "7" : GetCompressionRatio = 0.30
+        Case "9" : GetCompressionRatio = 0.25
+        Case Else : GetCompressionRatio = 0.40
+    End Select
+End Function
+
+Function GetCompressionSpeed(compressionLevel)
+    Select Case compressionLevel
+        Case "0" : GetCompressionSpeed = 200
+        Case "1" : GetCompressionSpeed = 100
+        Case "3" : GetCompressionSpeed = 50
+        Case "5" : GetCompressionSpeed = 25
+        Case "7" : GetCompressionSpeed = 10
+        Case "9" : GetCompressionSpeed = 5
+        Case Else : GetCompressionSpeed = 25
+    End Select
+End Function
+
+Function EstimateCompressionTime(sizeBytes, compressionLevel)
+    Dim sizeMB, speedMBps, timeSeconds, minutes, seconds
+    sizeMB = sizeBytes / 1048576
+    speedMBps = GetCompressionSpeed(compressionLevel)
+    If speedMBps = 0 Then speedMBps = 25
+    timeSeconds = Int(sizeMB / speedMBps)
+    If timeSeconds < 5 Then
+        EstimateCompressionTime = "< 5 sec"
+    ElseIf timeSeconds < 60 Then
+        EstimateCompressionTime = timeSeconds & " sec"
+    Else
+        minutes = Int(timeSeconds / 60)
+        seconds = timeSeconds Mod 60
+        If seconds = 0 Then
+            EstimateCompressionTime = minutes & " min"
+        Else
+            EstimateCompressionTime = minutes & " min " & seconds & " sec"
+        End If
+    End If
+End Function
+
+Function FormatElapsedTime(seconds)
+    Dim minutes, secs
+    minutes = Int(seconds / 60)
+    secs = seconds Mod 60
+    If minutes = 0 Then
+        FormatElapsedTime = Right("0" & secs, 2) & "s"
+    Else
+        FormatElapsedTime = Right("0" & minutes, 2) & ":" & Right("0" & secs, 2)
+    End If
+End Function
+
+Sub StartTimer()
+    timerStartTime = Timer
+    timerIntervalId = window.setInterval("UpdateTimer", 1000, "VBScript")
+End Sub
+
+Sub UpdateTimer()
+    Dim elapsed
+    elapsed = Int(Timer - timerStartTime)
+    If elapsed < 0 Then elapsed = elapsed + 86400
+    document.getElementById("progressTimer").innerHTML = "⏱️ " & FormatElapsedTime(elapsed)
+End Sub
+
+Sub StopTimer()
+    If timerIntervalId <> 0 Then
+        window.clearInterval timerIntervalId
+        timerIntervalId = 0
+    End If
+End Sub
+
+Function GetDiskFreeSpace(drivePath)
+    On Error Resume Next
+    Dim drive
+    Set drive = objFSOGlobal.GetDrive(objFSOGlobal.GetDriveName(drivePath))
+    If Err.Number = 0 Then
+        GetDiskFreeSpace = drive.FreeSpace
+    Else
+        GetDiskFreeSpace = 0
+    End If
+    On Error Goto 0
+End Function
+
+Function GetFolderSize(folderPath)
+    On Error Resume Next
+    Dim size, expandedPath, isWildcard
+    size = 0
+    isWildcard = (InStr(folderPath, "*.kdbx") > 0)
+    expandedPath = objShellGlobal.ExpandEnvironmentStrings(folderPath)
+    If isWildcard Then
+        Dim parentFolder, fileName, objFolder, f
+        parentFolder = Replace(expandedPath, "\*.kdbx", "")
+        If objFSOGlobal.FolderExists(parentFolder) Then
+            Set objFolder = objFSOGlobal.GetFolder(parentFolder)
+            For Each f In objFolder.Files
+                If LCase(Right(f.Name, 5)) = ".kdbx" Then
+                    size = size + f.Size
+                End If
+            Next
+        End If
+    ElseIf objFSOGlobal.FolderExists(expandedPath) Then
+        Dim objFolder2
+        Set objFolder2 = objFSOGlobal.GetFolder(expandedPath)
+        size = objFolder2.Size
+        If size = 0 Or Err.Number <> 0 Then
+            Err.Clear
+            size = GetFolderSizeRecursive(expandedPath)
+        End If
+    ElseIf objFSOGlobal.FileExists(expandedPath) Then
+        Dim objFile
+        Set objFile = objFSOGlobal.GetFile(expandedPath)
+        size = objFile.Size
+    End If
+    On Error Goto 0
+    GetFolderSize = size
+End Function
+
+Function GetFolderSizeRecursive(folderPath)
+    On Error Resume Next
+    Dim objFolder, size, f, sf
+    size = 0
+    If Not objFSOGlobal.FolderExists(folderPath) Then
+        GetFolderSizeRecursive = 0
+        Exit Function
+    End If
+    Set objFolder = objFSOGlobal.GetFolder(folderPath)
+    For Each f In objFolder.Files
+        If Err.Number = 0 Then
+            size = size + f.Size
+        End If
+        Err.Clear
+    Next
+    For Each sf In objFolder.SubFolders
+        If Err.Number = 0 Then
+            size = size + GetFolderSizeRecursive(sf.Path)
+        End If
+        Err.Clear
+    Next
+    On Error Goto 0
+    GetFolderSizeRecursive = size
+End Function
+
+Function GetLastBackupInfo()
+    On Error Resume Next
+    Dim destFolder, files, f, newestFile, newestDate, daysSince
+    destFolder = destinationFolder
+    If Not objFSOGlobal.FolderExists(destFolder) Then
+        GetLastBackupInfo = "Dernier backup: N/A"
+        Exit Function
+    End If
+    Set files = objFSOGlobal.GetFolder(destFolder).Files
+    newestDate = DateSerial(1900, 1, 1)
+    For Each f In files
+        If Left(f.Name, 7) = "backup_" And Right(f.Name, 4) = ".zip" Then
+            If f.DateLastModified > newestDate Then
+                newestDate = f.DateLastModified
+                Set newestFile = f
+            End If
+        End If
+    Next
+    If Not newestFile Is Nothing Then
+        daysSince = DateDiff("d", newestDate, Now)
+        If daysSince = 0 Then
+            GetLastBackupInfo = "Dernier backup: Aujourd'hui (" & FormatSize(newestFile.Size) & ")"
+        ElseIf daysSince = 1 Then
+            GetLastBackupInfo = "Dernier backup: Hier (" & FormatSize(newestFile.Size) & ")"
+        Else
+            GetLastBackupInfo = "Dernier backup: Il y a " & daysSince & " jours (" & FormatSize(newestFile.Size) & ")"
+        End If
+    Else
+        GetLastBackupInfo = "Dernier backup: N/A"
+    End If
+    On Error Goto 0
+End Function
+
+Sub UpdateProgress(current, total, status, currentFolder)
+    Dim percent
+    If status = "preparing" Then
+        percent = 0
+        document.getElementById("progressBar").style.width = percent & "%"
+        document.getElementById("progressBar").innerHTML = "Preparation..."
+        document.getElementById("progressStatus").innerHTML = "⏳ Initialisation du backup..."
+        StartTimer
+    ElseIf status = "compressing" Then
+        percent = Int(((current - 1) / total) * 98) + 1
+        If percent > 99 Then percent = 99
+        document.getElementById("progressBar").style.width = percent & "%"
+        document.getElementById("progressBar").innerHTML = percent & "%"
+        document.getElementById("progressStatus").innerHTML = "🗜️ Compression en cours : " & current & " / " & total & " dossiers" & vbCrLf & "📁 Traitement : " & currentFolder
+    ElseIf status = "complete" Then
+        percent = 100
+        document.getElementById("progressBar").style.width = percent & "%"
+        document.getElementById("progressBar").innerHTML = "✓ Termine !"
+        document.getElementById("progressStatus").innerHTML = "✓ Backup termine avec succes !"
+        StopTimer
+    End If
+End Sub
+
+Sub ShowProgress()
+    document.getElementById("progressContainer").className = "progress-container active"
+    document.getElementById("btnBackup").disabled = True
+    UpdateProgress 0, 1, "preparing", ""
+End Sub
+
+Sub HideProgress()
+    window.setTimeout "HideProgressDelayed", 1500, "VBScript"
+End Sub
+
+Sub HideProgressDelayed()
+    document.getElementById("progressContainer").className = "progress-container"
+    document.getElementById("btnBackup").disabled = False
+    StopTimer
+End Sub
+
+Sub Window_OnLoad
+    Self.ResizeTo 1300, 800
+    CenterWindow
+    UpdateDestinationDisplay
+    UpdateLastBackupInfo
+    UpdateDiskSpace
+    document.getElementById("txtBackupName").value = "backup_" & GetTimestamp()
+    UpdateBackupNameDisplay
+    document.getElementById("folderCounter").innerHTML = "0 / 50"
+End Sub
+
+Sub CenterWindow
+    Dim iLeft, iTop
+    iLeft = (Screen.Width - 1300) / 2
+    iTop = (Screen.Height - 800) / 2
+    Self.MoveTo iLeft, iTop
+End Sub
+
+Sub ToggleDarkMode()
+    Dim body, html
+    Set body = document.body
+    Set html = document.documentElement
+    If body.className = "dark-mode" Then
+        body.className = ""
+        html.style.backgroundColor = "#ffffff"
+    Else
+        body.className = "dark-mode"
+        html.style.backgroundColor = "#1e1e1e"
+    End If
+End Sub
+
+Sub TogglePaths()
+    Dim allSpans, i
+    showPaths = Not showPaths
+    Set allSpans = document.getElementsByTagName("span")
+    For i = 0 To allSpans.length - 1
+        If InStr(allSpans(i).className, "item-path") > 0 Then
+            If showPaths Then
+                allSpans(i).className = "item-path visible"
+            Else
+                allSpans(i).className = "item-path"
+            End If
+        End If
+    Next
+    If showPaths Then
+        document.getElementById("btnTogglePaths").innerText = "📁 Masquer les chemins"
+    Else
+        document.getElementById("btnTogglePaths").innerText = "📁 Afficher les chemins"
+    End If
+End Sub
+
+Sub UpdateCheckboxHighlight(checkboxId)
+    On Error Resume Next
+    Dim checkbox, elem
+    Set checkbox = document.getElementById(checkboxId)
+    Set elem = checkbox
+    Do While Not elem Is Nothing
+        If InStr(elem.className, "checkbox-item") > 0 Then
+            If checkbox.checked Then
+                elem.className = "checkbox-item selected"
+            Else
+                elem.className = "checkbox-item"
+            End If
+            Exit Do
+        End If
+        Set elem = elem.parentElement
+    Loop
+    On Error Goto 0
+    window.setTimeout "UpdateFolderCount", 1, "VBScript"
+End Sub
+
+Sub SelectAll()
+    Dim allChecked, checkboxIds, i
+    allChecked = document.getElementById("chkDocuments").checked
+    checkboxIds = Array("chkDocuments", "chkDesktop", "chkDownloads", "chkVSCode", "chkPyCharm", "chkGit", "chkObsidian", "chkOneNote", "chkSticky", "chkFirefox", "chkChrome", "chkOutlook", "chkOutlook2", "chkPutty", "chkKeePass1", "chkKeePass2", "chkNotepadPP", "chkExcelTemp", "chkWordTemp", "chkHosts", "chkBookmarks", "chkRecent", "chkPSHistory")
+    For i = 0 To UBound(checkboxIds)
+        document.getElementById(checkboxIds(i)).checked = Not allChecked
+        UpdateCheckboxHighlightOnly checkboxIds(i)
+    Next
+    UpdateFolderCount
+End Sub
+
+Sub UpdateCheckboxHighlightOnly(checkboxId)
+    On Error Resume Next
+    Dim checkbox, elem
+    Set checkbox = document.getElementById(checkboxId)
+    Set elem = checkbox
+    Do While Not elem Is Nothing
+        If InStr(elem.className, "checkbox-item") > 0 Then
+            If checkbox.checked Then
+                elem.className = "checkbox-item selected"
+            Else
+                elem.className = "checkbox-item"
+            End If
+            Exit Do
+        End If
+        Set elem = elem.parentElement
+    Loop
+    On Error Goto 0
+End Sub
+
+Sub UpdateBackupNameDisplay()
+    Dim customName
+    customName = Trim(document.getElementById("txtBackupName").value)
+    customName = SanitizeFilename(customName)
+    If customName = "" Then
+        customName = "backup_" & GetTimestamp()
+    End If
+    If Right(customName, 4) = ".zip" Then
+        customName = Left(customName, Len(customName) - 4)
+    End If
+    document.getElementById("backupNameText").innerHTML = customName
+    document.getElementById("txtBackupName").value = customName
+    UpdateDestinationDisplay
+End Sub
+
+Sub EditBackupName()
+    Dim currentName, newName
+    currentName = document.getElementById("backupNameText").innerHTML
+    newName = InputBox("Entrez le nom du fichier backup (sans .zip) :", "Modifier le nom du fichier", currentName)
+    If newName <> "" Then
+        document.getElementById("txtBackupName").value = newName
+        UpdateBackupNameDisplay
+    End If
+End Sub
+
+Sub GenerateNewName()
+    document.getElementById("txtBackupName").value = "backup_" & GetTimestamp()
+    UpdateBackupNameDisplay
+End Sub
+
+Sub UpdateDestinationDisplay()
+    Dim customName
+    customName = Trim(document.getElementById("txtBackupName").value)
+    customName = SanitizeFilename(customName)
+    If customName = "" Then
+        customName = "backup_" & GetTimestamp()
+    End If
+    If Right(customName, 4) <> ".zip" Then
+        customName = customName & ".zip"
+    End If
+    document.getElementById("destinationDisplay").innerHTML = destinationFolder & "\" & customName
+    UpdateDiskSpace
+End Sub
+
+Sub UpdateDiskSpace()
+    Dim freeSpace, freeSpaceGB, estimatedSizeGB, percentUsed, diskSpaceDiv, className, warningText
+    freeSpace = GetDiskFreeSpace(destinationFolder)
+    freeSpaceGB = freeSpace / 1073741824
+    estimatedSizeGB = totalSizeBytes / 1073741824
+    Set diskSpaceDiv = document.getElementById("diskSpace")
+    If freeSpaceGB > 0 Then
+        percentUsed = (estimatedSizeGB / freeSpaceGB) * 100
+        If percentUsed > 90 Then
+            className = "disk-space disk-space-error"
+            warningText = "⚠️ ALERTE: Espace insuffisant! "
+        ElseIf percentUsed > 70 Then
+            className = "disk-space disk-space-warning"
+            warningText = "⚠️ Attention: Espace limite! "
+        Else
+            className = "disk-space"
+            warningText = "✓ "
+        End If
+        diskSpaceDiv.className = className
+        diskSpaceDiv.innerHTML = warningText & "Espace libre: " & Round(freeSpaceGB, 2) & " GB | Taille estimee backup: " & Round(estimatedSizeGB, 2) & " GB"
+    Else
+        diskSpaceDiv.className = "disk-space"
+        diskSpaceDiv.innerHTML = "Impossible de determiner l'espace disque disponible"
+    End If
+    UpdateSizeDisplays
+End Sub
+
+Sub UpdateSizeDisplays()
+    Dim compressionLevel, compressedSize, ratio, estimatedTime
+    compressionLevel = document.getElementById("compressionLevel").value
+    ratio = GetCompressionRatio(compressionLevel)
+    compressedSize = totalSizeBytes * ratio
+    estimatedTime = EstimateCompressionTime(totalSizeBytes, compressionLevel)
+    document.getElementById("backupSizeDisplay").innerHTML = "📦 Original: " & FormatSize(totalSizeBytes)
+    document.getElementById("compressedSizeDisplay").innerHTML = "🗜️ Compresse: " & FormatSize(compressedSize)
+    document.getElementById("estimatedTimeDisplay").innerHTML = "⏱️ Temps estime: " & estimatedTime
+End Sub
+
+Sub UpdateLastBackupInfo()
+    Dim backupInfo
+    backupInfo = GetLastBackupInfo()
+    If Trim(backupInfo) = "" Then
+        backupInfo = "Dernier backup: N/A"
+    End If
+    document.getElementById("lastBackupInfo").innerHTML = backupInfo
+End Sub
+
+Sub RefreshBackupInfo()
+    UpdateLastBackupInfo
+    UpdateFolderCount
+End Sub
+
+Sub UpdateFolderCount()
+    Dim total, counterBox
+    total = 0
+    totalSizeBytes = 0
+    If document.getElementById("chkDocuments").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkDocuments").value)
+    If document.getElementById("chkDesktop").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkDesktop").value)
+    If document.getElementById("chkDownloads").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkDownloads").value)
+    If document.getElementById("chkVSCode").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkVSCode").value)
+    If document.getElementById("chkPyCharm").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkPyCharm").value)
+    If document.getElementById("chkGit").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkGit").value)
+    If document.getElementById("chkObsidian").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkObsidian").value)
+    If document.getElementById("chkOneNote").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkOneNote").value)
+    If document.getElementById("chkFirefox").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkFirefox").value)
+    If document.getElementById("chkChrome").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkChrome").value)
+    If document.getElementById("chkPutty").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkPutty").value)
+    If document.getElementById("chkKeePass1").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkKeePass1").value)
+    If document.getElementById("chkKeePass2").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkKeePass2").value)
+    If document.getElementById("chkNotepadPP").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkNotepadPP").value)
+    If document.getElementById("chkExcelTemp").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkExcelTemp").value)
+    If document.getElementById("chkWordTemp").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkWordTemp").value)
+    If document.getElementById("chkHosts").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkHosts").value)
+    If document.getElementById("chkBookmarks").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkBookmarks").value)
+    If document.getElementById("chkSticky").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkSticky").value)
+    If document.getElementById("chkRecent").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkRecent").value)
+    If document.getElementById("chkOutlook").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkOutlook").value)
+    If document.getElementById("chkOutlook2").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkOutlook2").value)
+    If document.getElementById("chkPSHistory").checked Then total = total + 1 : totalSizeBytes = totalSizeBytes + GetFolderSize(document.getElementById("chkPSHistory").value)
+    total = total + folderCount
+    document.getElementById("folderCounter").innerHTML = total & " / 50"
+    Set counterBox = document.getElementById("folderCounterBox")
+    If total > 50 Then
+        counterBox.className = "folder-counter-box limit-warning"
+        document.getElementById("limitWarning").style.display = "block"
+    Else
+        counterBox.className = "folder-counter-box"
+        document.getElementById("limitWarning").style.display = "none"
+    End If
+    UpdateDiskSpace
+End Sub
+
+Sub UpdateCompressionDisplay()
+    UpdateSizeDisplays
+End Sub
+
+Sub ChangeDestination
+    Dim objShell, objFolder
+    Set objShell = CreateObject("Shell.Application")
+    Set objFolder = objShell.BrowseForFolder(0, "Selectionnez le dossier de destination", 16, 17)
+    If Not objFolder Is Nothing Then
+        destinationFolder = objFolder.Self.Path
+        UpdateDestinationDisplay
+        UpdateLastBackupInfo
+        UpdateDiskSpace
+    End If
+End Sub
+
+Sub AddCustomFolder
+    Dim objShell, objFolder, folderPath, i, alreadyExists
+    Set objShell = CreateObject("Shell.Application")
+    Set objFolder = objShell.BrowseForFolder(0, "Selectionnez un dossier a sauvegarder", 16, 17)
+    If Not objFolder Is Nothing Then
+        folderPath = objFolder.Self.Path
+        If Not IsPathSafe(folderPath) Then
+            MsgBox "Ce dossier ne peut pas etre ajoute pour des raisons de securite.", vbExclamation, "Chemin interdit"
+            Exit Sub
+        End If
+        alreadyExists = False
+        For i = 0 To folderCount - 1
+            If customFolders(i) = folderPath Then
+                alreadyExists = True
+                Exit For
+            End If
+        Next
+        If Not alreadyExists Then
+            ReDim Preserve customFolders(folderCount)
+            customFolders(folderCount) = folderPath
+            folderCount = folderCount + 1
+            DisplayCustomFolders
+            UpdateFolderCount
+        End If
+    End If
+End Sub
+
+Sub DisplayCustomFolders
+    Dim html, i, folderSize
+    html = ""
+    For i = 0 To folderCount - 1
+        folderSize = GetFolderSize(customFolders(i))
+        html = html & "<div class='custom-folder'><span class='custom-folder-label'>" & customFolders(i) & " <span class='item-size'>" & FormatSize(folderSize) & "</span></span><button class='btn-remove' onclick='RemoveFolder(" & i & ")'>X</button></div>"
+    Next
+    document.getElementById("customFoldersList").innerHTML = html
+End Sub
+
+Sub RemoveFolder(index)
+    Dim i
+    For i = index To folderCount - 2
+        customFolders(i) = customFolders(i + 1)
+    Next
+    folderCount = folderCount - 1
+    If folderCount > 0 Then
+        ReDim Preserve customFolders(folderCount - 1)
+    Else
+        ReDim customFolders(0)
+    End If
+    DisplayCustomFolders
+    UpdateFolderCount
+End Sub
+
+Sub CreateBackup
+    Dim objFile, selectedFolders, compressionLevel, customName, i
+    Dim sevenZipPath, folderArray, expandedFolder
+    Dim excludeFile, validFolders(), validCount, cmdArgs, returnCode
+    
+    selectedFolders = ""
+    If document.getElementById("chkDocuments").checked Then selectedFolders = selectedFolders & document.getElementById("chkDocuments").value & vbCrLf
+    If document.getElementById("chkDesktop").checked Then selectedFolders = selectedFolders & document.getElementById("chkDesktop").value & vbCrLf
+    If document.getElementById("chkDownloads").checked Then selectedFolders = selectedFolders & document.getElementById("chkDownloads").value & vbCrLf
+    If document.getElementById("chkVSCode").checked Then selectedFolders = selectedFolders & document.getElementById("chkVSCode").value & vbCrLf
+    If document.getElementById("chkPyCharm").checked Then selectedFolders = selectedFolders & document.getElementById("chkPyCharm").value & vbCrLf
+    If document.getElementById("chkGit").checked Then selectedFolders = selectedFolders & document.getElementById("chkGit").value & vbCrLf
+    If document.getElementById("chkObsidian").checked Then selectedFolders = selectedFolders & document.getElementById("chkObsidian").value & vbCrLf
+    If document.getElementById("chkOneNote").checked Then selectedFolders = selectedFolders & document.getElementById("chkOneNote").value & vbCrLf
+    If document.getElementById("chkFirefox").checked Then selectedFolders = selectedFolders & document.getElementById("chkFirefox").value & vbCrLf
+    If document.getElementById("chkChrome").checked Then selectedFolders = selectedFolders & document.getElementById("chkChrome").value & vbCrLf
+    If document.getElementById("chkPutty").checked Then selectedFolders = selectedFolders & document.getElementById("chkPutty").value & vbCrLf
+    If document.getElementById("chkKeePass1").checked Then selectedFolders = selectedFolders & document.getElementById("chkKeePass1").value & vbCrLf
+    If document.getElementById("chkKeePass2").checked Then selectedFolders = selectedFolders & document.getElementById("chkKeePass2").value & vbCrLf
+    If document.getElementById("chkNotepadPP").checked Then selectedFolders = selectedFolders & document.getElementById("chkNotepadPP").value & vbCrLf
+    If document.getElementById("chkExcelTemp").checked Then selectedFolders = selectedFolders & document.getElementById("chkExcelTemp").value & vbCrLf
+    If document.getElementById("chkWordTemp").checked Then selectedFolders = selectedFolders & document.getElementById("chkWordTemp").value & vbCrLf
+    If document.getElementById("chkHosts").checked Then selectedFolders = selectedFolders & document.getElementById("chkHosts").value & vbCrLf
+    If document.getElementById("chkBookmarks").checked Then selectedFolders = selectedFolders & document.getElementById("chkBookmarks").value & vbCrLf
+    If document.getElementById("chkSticky").checked Then selectedFolders = selectedFolders & document.getElementById("chkSticky").value & vbCrLf
+    If document.getElementById("chkRecent").checked Then selectedFolders = selectedFolders & document.getElementById("chkRecent").value & vbCrLf
+    If document.getElementById("chkOutlook").checked Then selectedFolders = selectedFolders & document.getElementById("chkOutlook").value & vbCrLf
+    If document.getElementById("chkOutlook2").checked Then selectedFolders = selectedFolders & document.getElementById("chkOutlook2").value & vbCrLf
+    If document.getElementById("chkPSHistory").checked Then selectedFolders = selectedFolders & document.getElementById("chkPSHistory").value & vbCrLf
+    For i = 0 To folderCount - 1
+        selectedFolders = selectedFolders & customFolders(i) & vbCrLf
+    Next
+    
+    If Trim(selectedFolders) = "" Then
+        Exit Sub
+    End If
+    
+    customName = Trim(document.getElementById("txtBackupName").value)
+    customName = SanitizeFilename(customName)
+    If customName = "" Then customName = "backup_" & GetTimestamp()
+    If Right(customName, 4) <> ".zip" Then customName = customName & ".zip"
+    destinationPath = destinationFolder & "\" & customName
+    compressionLevel = document.getElementById("compressionLevel").value
+    
+    sevenZipPath = "C:\Program Files\7-Zip\7z.exe"
+    If Not objFSOGlobal.FileExists(sevenZipPath) Then
+        sevenZipPath = "C:\Program Files (x86)\7-Zip\7z.exe"
+    End If
+    If Not objFSOGlobal.FileExists(sevenZipPath) Then
+        MsgBox "7-Zip n'est pas installe.", vbCritical, "Erreur"
+        Exit Sub
+    End If
+    
+    excludeFile = scriptDir & "\" & GetSecureTempFilename()
+    On Error Resume Next
+    Set objFile = objFSOGlobal.CreateTextFile(excludeFile, True)
+    On Error Goto 0
+    objFile.WriteLine "*ransomguard*"
+    objFile.Close
+    
+    folderArray = Split(selectedFolders, vbCrLf)
+    validCount = 0
+    ReDim validFolders(UBound(folderArray))
+    For i = 0 To UBound(folderArray)
+        If Trim(folderArray(i)) <> "" Then
+            expandedFolder = objShellGlobal.ExpandEnvironmentStrings(Trim(folderArray(i)))
+            If objFSOGlobal.FolderExists(expandedFolder) Or objFSOGlobal.FileExists(expandedFolder) Then
+                validFolders(validCount) = expandedFolder
+                validCount = validCount + 1
+            End If
+        End If
+    Next
+    
+    If validCount = 0 Then
+        objFSOGlobal.DeleteFile excludeFile, True
+        Exit Sub
+    End If
+    
+    ShowProgress
+    
+    For i = 0 To validCount - 1
+        UpdateProgress i + 1, validCount, "compressing", validFolders(i)
+        
+        If i = 0 Then
+            cmdArgs = "a -tzip -mx=" & compressionLevel & " ""-x@" & excludeFile & """ """ & destinationPath & """ """ & validFolders(i) & """"
+        Else
+            cmdArgs = "u -tzip -mx=" & compressionLevel & " ""-x@" & excludeFile & """ """ & destinationPath & """ """ & validFolders(i) & """"
+        End If
+        
+        returnCode = objShellGlobal.Run("""" & sevenZipPath & """ " & cmdArgs, 0, True)
+    Next
+    
+    On Error Resume Next
+    objFSOGlobal.DeleteFile excludeFile, True
+    On Error Goto 0
+    
+    If objFSOGlobal.FileExists(destinationPath) Then
+        UpdateProgress validCount, validCount, "complete", ""
+        HideProgress
+        Dim fileSize, fileSizeMB
+        Set objFile = objFSOGlobal.GetFile(destinationPath)
+        fileSize = objFile.Size
+        fileSizeMB = Round(fileSize / 1048576, 1)
+        MsgBox "Backup cree avec succes !" & vbCrLf & vbCrLf & "Emplacement : " & destinationPath & vbCrLf & "Taille : " & fileSizeMB & " MB", vbInformation, "Succes"
+    Else
+        HideProgress
+        MsgBox "La compression a echoue!", vbCritical, "Erreur"
+    End If
+End Sub
+
+Sub CancelBackup
+    Self.Close
+End Sub
+</script>
+</head>
+
+<body>
+<div class="container">
+<div class="dark-mode-toggle"><button class="dark-mode-btn" onclick="ToggleDarkMode()">🌙 Dark Mode</button></div>
+<h2>📦 ArchiveMe <span class="feature-badge">v1.0</span></h2>
+<button class="btn-refresh" onclick="RefreshBackupInfo()">🔄 Actualisation date dernier backup</button>
+<div class="success-box" id="lastBackupBox"><strong id="lastBackupInfo">Dernier backup: N/A</strong></div>
+<div class="warning-box" id="limitWarning" style="display:none;"><strong>ATTENTION !</strong> Vous avez depasse la limite de 50 dossiers.</div>
+<div class="btn-buttons-row">
+<button class="btn-select-all" onclick="SelectAll()">✓ Tout selectionner</button>
+<button class="btn-toggle-paths" id="btnTogglePaths" onclick="TogglePaths()">📁 Afficher les chemins</button>
+<button class="folder-counter-box" id="folderCounterBox"><span id="folderCounter">0 / 50</span></button>
+</div>
+<div class="checkbox-columns clearfix">
+<div class="checkbox-item"><input type="checkbox" id="chkDocuments" value="%USERPROFILE%\Documents" onclick="UpdateCheckboxHighlight('chkDocuments')"><label for="chkDocuments"><span class="item-name">Documents</span></label><span class="item-path">%USERPROFILE%\Documents</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkDesktop" value="%USERPROFILE%\Desktop" onclick="UpdateCheckboxHighlight('chkDesktop')"><label for="chkDesktop"><span class="item-name">Bureau</span></label><span class="item-path">%USERPROFILE%\Desktop</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkDownloads" value="%USERPROFILE%\Downloads" onclick="UpdateCheckboxHighlight('chkDownloads')"><label for="chkDownloads"><span class="item-name">Telechargements</span></label><span class="item-path">%USERPROFILE%\Downloads</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkVSCode" value="%APPDATA%\Code" onclick="UpdateCheckboxHighlight('chkVSCode')"><label for="chkVSCode"><span class="item-name">VS Code</span></label><span class="item-path">%APPDATA%\Code</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkPyCharm" value="%LOCALAPPDATA%\JetBrains\PyCharm*" onclick="UpdateCheckboxHighlight('chkPyCharm')"><label for="chkPyCharm"><span class="item-name">PyCharm</span></label><span class="item-path">%LOCALAPPDATA%\JetBrains\PyCharm*</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkGit" value="%USERPROFILE%\.gitconfig" onclick="UpdateCheckboxHighlight('chkGit')"><label for="chkGit"><span class="item-name">Git Config</span></label><span class="item-path">%USERPROFILE%\.gitconfig</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkObsidian" value="%APPDATA%\obsidian" onclick="UpdateCheckboxHighlight('chkObsidian')"><label for="chkObsidian"><span class="item-name">Obsidian</span></label><span class="item-path">%APPDATA%\obsidian</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkOneNote" value="%USERPROFILE%\Documents\OneNote Notebooks" onclick="UpdateCheckboxHighlight('chkOneNote')"><label for="chkOneNote"><span class="item-name">OneNote</span></label><span class="item-path">%USERPROFILE%\Documents\OneNote Notebooks</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkSticky" value="%LOCALAPPDATA%\Packages\Microsoft.MicrosoftStickyNotes_*\LocalState" onclick="UpdateCheckboxHighlight('chkSticky')"><label for="chkSticky"><span class="item-name">Pense-betes</span></label><span class="item-path">%LOCALAPPDATA%\Packages\Microsoft.MicrosoftStickyNotes_*\LocalState</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkFirefox" value="%APPDATA%\Mozilla\Firefox\Profiles" onclick="UpdateCheckboxHighlight('chkFirefox')"><label for="chkFirefox"><span class="item-name">Firefox</span></label><span class="item-path">%APPDATA%\Mozilla\Firefox\Profiles</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkChrome" value="%LOCALAPPDATA%\Google\Chrome\User Data" onclick="UpdateCheckboxHighlight('chkChrome')"><label for="chkChrome"><span class="item-name">Chrome</span></label><span class="item-path">%LOCALAPPDATA%\Google\Chrome\User Data</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkOutlook" value="%USERPROFILE%\Documents\Outlook Files" onclick="UpdateCheckboxHighlight('chkOutlook')"><label for="chkOutlook"><span class="item-name">Outlook PST (Docs)</span></label><span class="item-path">%USERPROFILE%\Documents\Outlook Files</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkOutlook2" value="%LOCALAPPDATA%\Microsoft\Outlook" onclick="UpdateCheckboxHighlight('chkOutlook2')"><label for="chkOutlook2"><span class="item-name">Outlook PST (Local)</span></label><span class="item-path">%LOCALAPPDATA%\Microsoft\Outlook</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkPutty" value="%APPDATA%\PuTTY" onclick="UpdateCheckboxHighlight('chkPutty')"><label for="chkPutty"><span class="item-name">PuTTY</span></label><span class="item-path">%APPDATA%\PuTTY</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkKeePass1" value="%USERPROFILE%\Documents\*.kdbx" onclick="UpdateCheckboxHighlight('chkKeePass1')"><label for="chkKeePass1"><span class="item-name">KeePass (Docs)</span></label><span class="item-path">%USERPROFILE%\Documents\*.kdbx</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkKeePass2" value="%USERPROFILE%\Desktop\*.kdbx" onclick="UpdateCheckboxHighlight('chkKeePass2')"><label for="chkKeePass2"><span class="item-name">KeePass (Bureau)</span></label><span class="item-path">%USERPROFILE%\Desktop\*.kdbx</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkNotepadPP" value="%APPDATA%\Notepad++" onclick="UpdateCheckboxHighlight('chkNotepadPP')"><label for="chkNotepadPP"><span class="item-name">Notepad++</span></label><span class="item-path">%APPDATA%\Notepad++</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkExcelTemp" value="%LOCALAPPDATA%\Microsoft\Excel" onclick="UpdateCheckboxHighlight('chkExcelTemp')"><label for="chkExcelTemp"><span class="item-name">Excel Temp</span></label><span class="item-path">%LOCALAPPDATA%\Microsoft\Excel</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkWordTemp" value="%LOCALAPPDATA%\Microsoft\Word" onclick="UpdateCheckboxHighlight('chkWordTemp')"><label for="chkWordTemp"><span class="item-name">Word Temp</span></label><span class="item-path">%LOCALAPPDATA%\Microsoft\Word</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkHosts" value="C:\Windows\System32\drivers\etc\hosts" onclick="UpdateCheckboxHighlight('chkHosts')"><label for="chkHosts"><span class="item-name">Fichier Hosts</span></label><span class="item-path">C:\Windows\System32\drivers\etc\hosts</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkBookmarks" value="%USERPROFILE%\Favorites" onclick="UpdateCheckboxHighlight('chkBookmarks')"><label for="chkBookmarks"><span class="item-name">Favoris Windows</span></label><span class="item-path">%USERPROFILE%\Favorites</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkRecent" value="%APPDATA%\Microsoft\Windows\Recent" onclick="UpdateCheckboxHighlight('chkRecent')"><label for="chkRecent"><span class="item-name">Fichiers Recents</span></label><span class="item-path">%APPDATA%\Microsoft\Windows\Recent</span></div>
+<div class="checkbox-item"><input type="checkbox" id="chkPSHistory" value="%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine" onclick="UpdateCheckboxHighlight('chkPSHistory')"><label for="chkPSHistory"><span class="item-name">Historique PS</span></label><span class="item-path">%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine</span></div>
+</div>
+<div class="section" style="clear:both;"><h3>Dossiers personnalises</h3><button class="btn-add" onclick="AddCustomFolder">+ Ajouter un dossier</button><div id="customFoldersList" class="custom-folders-list"></div></div>
+<div class="section"><h3>Destination du backup :</h3><div class="destination-path" id="destinationDisplay"></div><div id="diskSpace" class="disk-space">Calcul de l'espace disque...</div><button class="btn-change-dest" onclick="ChangeDestination">Changer le dossier</button></div>
+<div class="section"><h3>Nom du fichier ZIP :</h3><div class="backup-name-card"><div class="backup-name-display" id="backupNameDisplay" onclick="EditBackupName()"><span class="backup-name-icon">📦</span><span class="backup-name-text" id="backupNameText">backup</span><span class="backup-name-extension">.zip</span></div><input type="hidden" id="txtBackupName" value=""><div class="backup-name-actions"><button class="btn-name-action" onclick="GenerateNewName()">🔄 Nouveau nom</button><button class="btn-name-action" onclick="EditBackupName()">✏️ Modifier</button></div></div></div>
+<div class="section"><h3>Niveau de compression :</h3><div class="compression-container"><div class="compression-select"><select id="compressionLevel" onchange="UpdateCompressionDisplay()"><option value="0">0 - Aucune (tres rapide)</option><option value="1">1 - Minimale</option><option value="3">3 - Rapide</option><option value="5" selected>5 - Normal (recommande)</option><option value="7">7 - Maximum</option><option value="9">9 - Ultra</option></select></div><div class="size-boxes"><div class="backup-size-display" id="backupSizeDisplay">📦 Original: 0 B</div><div class="compressed-size-display" id="compressedSizeDisplay">🗜️ Compresse: 0 B</div><div class="estimated-time-display" id="estimatedTimeDisplay">⏱️ Temps estime: 0 sec</div></div></div></div>
+<button id="btnBackup" class="btn-backup" onclick="CreateBackup()">🚀 Creer le backup</button>
+<button class="btn-cancel" onclick="CancelBackup()">❌ Annuler</button>
+<div id="progressContainer" class="progress-container"><div class="progress-header"><div class="progress-title">🚀 Backup en cours...</div><div class="progress-timer" id="progressTimer">⏱️ 00:00</div></div><div class="progress-bar-container"><div id="progressBar" class="progress-bar">0%</div></div><div id="progressStatus" class="progress-status">Initialisation...</div></div>
+</div>
+</body>
+</html>
