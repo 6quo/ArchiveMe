@@ -1,37 +1,48 @@
 # ArchiveMe
 
-ArchiveMe is a simple Windows backup application that creates compressed ZIP archives of important folders and application data. It provides an easy-to-use graphical interface with support for dark mode and preset folder selections.
+ArchiveMe is a Windows backup application. Tick the folders and application data you care about, and it writes them to a standard ZIP archive, then reads the whole archive back to check it.
+
+The interface is in French, with light and dark themes.
 
 ## Features
 
-- Select from common folders and application data presets (Documents, Desktop, VSCode, browser profiles, Git config, etc.)
-- Add custom folders to include in the backup
-- Estimate total backup size and required disk space before compression
-- Monitor backup progress with detailed status updates
-- Lightweight and fast ZIP compression via 7-Zip
-- Supports dark mode for better usability in low light
+- Presets for common folders and application data: Documents, Desktop, browsers, VS Code, PyCharm, Git, Outlook, KeePass and more. Only those present on the computer are offered, each with its size.
+- Any other folder you add
+- Exclusions by name, with `*` and `?`
+- Archive size and duration estimated by compressing a sample of your files
+- Compression on all processor cores; photos, videos and other already compressed files are stored as they are
+- Real progress, and cancellation at any time without leftovers
+- A report that names every file that could not be saved, and why
+- Choices remembered between launches
 
-## Usage
+## What is in the archive
 
-1. Launch the application.
-2. Choose the folders you want to back up by selecting presets or adding custom paths.
-3. (Optional) Change the backup archive name or use the default timestamped one.
-4. Select the compression level based on your preference for size vs. speed.
-5. Click the backup button to start creating the ZIP archive.
-6. The progress bar and status will update during the backup process.
-7. When completed successfully, the backup archive will be saved to the selected destination folder.
+One folder per selected item, plus `archiveme.json`, which records where each one came from and what could not be saved. To restore, extract the archive with Windows and copy the folders back.
 
-## Important Notes
+Earlier ArchiveMe backups found in the destination folder are left out, so backups do not contain each other.
 
-- The backup archive created by ArchiveMe is **not encrypted**. If you need to secure your backups with encryption, please use additional tools or methods.
-- The application ensures folder paths are safe and warns against adding system or restricted locations.
-- Ensure you have enough free disk space for the estimated backup size.
+## Important notes
+
+- The archive is **not encrypted**. It may contain browser profiles and password databases: keep it somewhere safe.
+- Files held open by another program cannot be read. Close browsers and Outlook first for a complete backup.
+- Chrome ties saved passwords to the Windows account, so they may not be readable after a restore on another computer.
+- This is not an incremental backup: each archive is complete.
 
 ## Requirements
 
-- Windows operating system
-- 7-Zip must be installed and available at the default path for compression commands to work
+Windows 11, or Windows 10 with the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). 7-Zip is no longer needed.
 
-## Disclaimer
+## Development
 
-ArchiveMe is designed for ease of use and efficiency but does not provide encryption or advanced backup features. Use it as a convenient tool for compressing important data, and consider other solutions for encrypted or incremental backups.
+Needs [Rust](https://rustup.rs), Node.js and the Visual Studio C++ build tools.
+
+```powershell
+npm install
+npm run tauri dev      # run
+npm run tauri build    # installer in target/release/bundle/nsis
+npm run test:core      # Rust tests
+npm run test:ui        # Playwright: interface, scripted backend
+npm run test:app       # Playwright: real application, throwaway profile
+```
+
+The Playwright tests use the Edge already installed with Windows. Architecture decisions are in [docs/adr](docs/adr), and version 1 is kept in [hta](hta).
