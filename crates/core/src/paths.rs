@@ -2,7 +2,12 @@
 //! that must never be added to a backup.
 
 use serde::Serialize;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    io,
+    os::windows::ffi::OsStrExt,
+    path::{Component, Path, PathBuf, Prefix},
+};
+use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MoveFileExW};
 
 /// Case-insensitive match supporting `*` and `?`.
 pub fn wildcard_match(pattern: &str, name: &str) -> bool {
@@ -50,6 +55,28 @@ pub fn expand(base: &Path, pattern: &str) -> Vec<PathBuf> {
     found
 }
 
+/// Names Windows gives to devices, whatever their extension.
+pub fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim().to_uppercase();
+    let numbered = |prefix| {
+        let number = stem.strip_prefix(prefix).map(|rest| rest.chars().collect::<Vec<_>>());
+        matches!(number.as_deref(), Some(['0'..='9' | '¹' | '²' | '³']))
+    };
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || numbered("COM")
+        || numbered("LPT")
+}
+
+/// Whether a name read from an archive is one plain file or folder name. Others
+/// could climb out of a folder, name a device or a hidden stream, or be changed
+/// by Windows into another name.
+pub fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.ends_with(['.', ' '])
+        && !name.chars().any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c))
+        && !is_reserved(name)
+}
+
 fn key(path: &Path) -> Vec<String> {
     path.components()
         .filter(|c| !matches!(c, Component::RootDir | Component::CurDir))
@@ -63,6 +90,65 @@ fn key(path: &Path) -> Vec<String> {
 /// `path` is `ancestor` or lives below it.
 pub fn is_within(path: &Path, ancestor: &Path) -> bool {
     key(path).starts_with(&key(ancestor))
+}
+
+/// What remains of `path` below `ancestor`; empty when they are the same.
+pub fn relative_to(path: &Path, ancestor: &Path) -> Option<PathBuf> {
+    is_within(path, ancestor)
+        .then(|| path.components().skip(ancestor.components().count()).collect())
+}
+
+/// A path as people know it, without the prefix Windows gives to real ones.
+pub fn readable(path: &Path) -> String {
+    let path = path.display().to_string();
+    match (path.strip_prefix(r"\\?\UNC\"), path.strip_prefix(r"\\?\")) {
+        (Some(share), _) => format!(r"\\{share}"),
+        (None, Some(local)) => local.to_owned(),
+        (None, None) => path,
+    }
+}
+
+/// `path` once links and short names are resolved, even when its last folders do
+/// not exist yet.
+pub fn real(path: &Path) -> io::Result<PathBuf> {
+    for ancestor in path.ancestors() {
+        match ancestor.canonicalize() {
+            Ok(found) => return Ok(found.join(path.strip_prefix(ancestor).unwrap_or(path))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::ErrorKind::NotFound.into())
+}
+
+/// Renames a file. Unlike `fs::rename`, fails when the name is taken.
+pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+    move_with(from, to, 0)
+}
+
+/// Renames a file over another one, which is lost.
+pub fn move_over(from: &Path, to: &Path) -> io::Result<()> {
+    move_with(from, to, MOVEFILE_REPLACE_EXISTING)
+}
+
+fn move_with(from: &Path, to: &Path, flags: u32) -> io::Result<()> {
+    let wide = |path: &Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (from, to) = (wide(from), wide(to));
+    // SAFETY: both strings are NUL-terminated and outlive the call.
+    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), flags) } {
+        0 => Err(io::Error::last_os_error()),
+        _ => Ok(()),
+    }
+}
+
+/// An absolute path on a lettered drive, without detours. Anything else, read
+/// from an archive, could make Windows contact another computer.
+pub fn is_on_a_drive(path: &Path) -> bool {
+    let mut parts = path.components();
+    let drive = |c| matches!(c, Component::Prefix(p) if matches!(p.kind(), Prefix::Disk(_)));
+    parts.next().is_some_and(drive)
+        && parts.next() == Some(Component::RootDir)
+        && parts.all(|c| matches!(c, Component::Normal(_)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, thiserror::Error)]
@@ -107,6 +193,59 @@ mod tests {
         assert!(wildcard_match("*a*b", "xaab"));
         assert!(!wildcard_match("*.kdbx", "coffre.kdbx.bak"));
         assert!(!wildcard_match("", "x"));
+    }
+
+    #[test]
+    fn plain_names_stay_where_they_are_put() {
+        for name in ["a.txt", ".gitconfig", "été 日本", "a..b", "console", "com10.txt", "~$x.docx"]
+        {
+            assert!(is_plain_name(name), "{name}");
+        }
+        for name in [
+            "",
+            ".",
+            "..",
+            "...",
+            "a.",
+            "a ",
+            "a:b",
+            "a.txt::$DATA",
+            "C:",
+            r"a\b",
+            "a/b",
+            "a*",
+            "a?",
+            "a|b",
+            "a\0",
+            "a\n",
+            "nul",
+            "NUL.txt",
+            "Com1",
+            "lpt¹.doc",
+            "CONIN$",
+            "aux .txt",
+        ] {
+            assert!(!is_plain_name(name), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn only_plain_paths_on_a_drive_are_probed() {
+        for path in [r"C:\a", r"d:\", r"C:\a b\é"] {
+            assert!(is_on_a_drive(Path::new(path)), "{path}");
+        }
+        for path in [
+            "",
+            "a",
+            r"\a",
+            "C:a",
+            r"\\host\share\a",
+            r"\\?\UNC\host\a",
+            r"\\.\pipe\a",
+            r"C:\a\..\b",
+        ] {
+            assert!(!is_on_a_drive(Path::new(path)), "{path}");
+        }
     }
 
     #[test]

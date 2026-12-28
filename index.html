@@ -10,6 +10,10 @@
   <body>
     <header class="bar">
       <h1>ArchiveMe</h1>
+      <div class="tabs" role="tablist" aria-label="Que voulez-vous faire ?">
+        <button type="button" role="tab" id="tab-backup" aria-controls="backup-panel" aria-selected="true"><span data-icon="archive"></span>Sauvegarder</button>
+        <button type="button" role="tab" id="tab-restore" aria-controls="restore-panel" aria-selected="false" tabindex="-1"><span data-icon="archive-restore"></span>Restaurer</button>
+      </div>
       <p id="last-backup" class="muted"></p>
       <fieldset class="segmented" id="theme">
         <legend class="sr-only">Thème</legend>
@@ -20,127 +24,242 @@
     </header>
 
     <main>
-      <section id="sources" aria-labelledby="sources-title">
-        <div class="heading">
-          <h2 id="sources-title">Que voulez-vous sauvegarder ?</h2>
-          <button type="button" class="quiet" id="refresh"><span data-icon="refresh-cw"></span>Actualiser</button>
-          <button type="button" class="quiet" id="select-all">Tout sélectionner</button>
-        </div>
-
-        <section class="group" aria-labelledby="folders-title">
-          <div class="group-title">
-            <h3 id="folders-title">Vos dossiers</h3>
-            <button type="button" class="quiet" id="add-folder"><span data-icon="plus"></span>Ajouter un dossier</button>
-          </div>
-          <p id="folder-error" class="error" role="alert" hidden></p>
-          <ul id="folders" class="rows"></ul>
-          <p id="no-folder" class="empty muted">Ajoutez ici un projet, une photothèque, ou n’importe quel autre dossier.</p>
-        </section>
-
-        <div id="presets"></div>
-
-        <details id="missing" class="fold">
-          <summary></summary>
-          <ul class="missing-list"></ul>
-        </details>
-
-        <details class="fold">
-          <summary>Exclusions</summary>
-          <label for="exclusions">Noms de fichiers ou de dossiers à ignorer, un par ligne</label>
-          <textarea id="exclusions" rows="4" spellcheck="false" aria-describedby="exclusions-help"></textarea>
-          <p id="exclusions-help" class="muted">
-            <code>*</code> remplace n’importe quels caractères. Par exemple <code>node_modules</code> ou <code>*.tmp</code>.
-          </p>
-        </details>
-      </section>
-
-      <aside id="slip" aria-labelledby="slip-title">
-        <form id="setup" novalidate>
-          <h2 id="slip-title">Votre archive</h2>
-
-          <div class="field">
-            <label for="name">Nom</label>
-            <div class="with-suffix">
-              <input id="name" type="text" autocomplete="off" spellcheck="false" maxlength="200" />
-              <span aria-hidden="true">.zip</span>
-              <button type="button" class="quiet icon-only" id="new-name" title="Nom daté" aria-label="Remplacer par un nom daté"><span data-icon="refresh-cw"></span></button>
-            </div>
+      <div id="backup-panel" class="view" role="tabpanel" aria-labelledby="tab-backup">
+        <section id="sources" aria-labelledby="sources-title">
+          <div class="heading">
+            <h2 id="sources-title">Que voulez-vous sauvegarder ?</h2>
+            <button type="button" class="quiet" id="refresh"><span data-icon="refresh-cw"></span>Actualiser</button>
+            <button type="button" class="quiet" id="select-all">Tout sélectionner</button>
           </div>
 
-          <div class="field">
-            <span class="label" id="destination-label">Destination</span>
-            <div class="destination">
-              <output id="destination" aria-labelledby="destination-label"></output>
-              <button type="button" class="quiet" id="change-destination">Changer</button>
+          <section class="group" aria-labelledby="folders-title">
+            <div class="group-title">
+              <h3 id="folders-title">Vos dossiers</h3>
+              <button type="button" class="quiet" id="add-folder"><span data-icon="plus"></span>Ajouter un dossier</button>
             </div>
-          </div>
+            <p id="folder-error" class="error" role="alert" hidden></p>
+            <ul id="folders" class="rows"></ul>
+            <p id="no-folder" class="empty muted">Ajoutez ici un projet, une photothèque, ou n’importe quel autre dossier.</p>
+          </section>
 
-          <fieldset class="field">
-            <legend class="label">Compression</legend>
-            <div class="segmented wide" id="level">
-              <label><input type="radio" name="level" value="store" /><span>Aucune</span></label>
-              <label><input type="radio" name="level" value="fast" /><span>Rapide</span></label>
-              <label><input type="radio" name="level" value="normal" /><span>Normale</span></label>
-              <label><input type="radio" name="level" value="max" /><span>Maximale</span></label>
-            </div>
-          </fieldset>
+          <div id="presets"></div>
 
-          <dl id="totals" aria-live="polite">
-            <div><dt>Contenu</dt><dd id="total-size"></dd></div>
-            <div><dt>Fichiers</dt><dd id="total-files"></dd></div>
-            <div class="strong"><dt>Archive estimée</dt><dd id="total-archive"></dd></div>
-            <div><dt>Durée estimée</dt><dd id="total-time"></dd></div>
-            <div><dt>Espace libre</dt><dd id="free-space"></dd></div>
-          </dl>
-
-          <p id="notice" class="notice" role="status" hidden></p>
-          <p id="setup-error" class="error" role="alert" hidden></p>
-          <button type="submit" class="primary" id="start">Créer l’archive</button>
-          <p class="muted small">L’archive n’est pas chiffrée : gardez-la en lieu sûr.</p>
-        </form>
-
-        <section id="running" aria-labelledby="running-title" hidden>
-          <h2 id="running-title" tabindex="-1">Analyse des fichiers…</h2>
-          <p class="percent" aria-hidden="true"><span id="percent">0</span>&nbsp;%</p>
-          <progress id="progress" max="100" aria-labelledby="running-title"></progress>
-          <p id="current" class="path muted" dir="rtl"><bdi></bdi></p>
-          <dl>
-            <div><dt>Fichiers</dt><dd id="run-files">–</dd></div>
-            <div><dt>Données</dt><dd id="run-bytes">–</dd></div>
-            <div><dt>Écoulé</dt><dd id="run-elapsed">–</dd></div>
-            <div><dt>Reste environ</dt><dd id="run-left">–</dd></div>
-          </dl>
-          <button type="button" id="cancel">Annuler</button>
-        </section>
-
-        <section id="done" aria-labelledby="done-title" hidden>
-          <p id="done-icon"></p>
-          <h2 id="done-title" tabindex="-1"></h2>
-          <p id="done-text"></p>
-          <dl>
-            <div class="strong"><dt>Archive</dt><dd id="done-size"></dd></div>
-            <div><dt>Contenu</dt><dd id="done-content"></dd></div>
-            <div><dt>Fichiers</dt><dd id="done-files"></dd></div>
-            <div><dt>Durée</dt><dd id="done-time"></dd></div>
-          </dl>
-          <details id="issues" class="fold">
+          <details id="missing" class="fold">
             <summary></summary>
-            <ul></ul>
+            <ul class="missing-list"></ul>
           </details>
-          <p id="done-notes" class="muted small"></p>
-          <p id="done-error" class="error" role="alert" hidden></p>
-          <button type="button" class="primary" id="reveal">Afficher dans l’Explorateur</button>
-          <button type="button" id="again">Préparer une autre archive</button>
+
+          <details class="fold">
+            <summary>Exclusions</summary>
+            <label for="exclusions">Noms de fichiers ou de dossiers à ignorer, un par ligne</label>
+            <textarea id="exclusions" rows="4" spellcheck="false" aria-describedby="exclusions-help"></textarea>
+            <p id="exclusions-help" class="muted">
+              <code>*</code> remplace n’importe quels caractères. Par exemple <code>node_modules</code> ou <code>*.tmp</code>.
+            </p>
+          </details>
         </section>
-      </aside>
+
+        <aside id="slip" class="slip" aria-labelledby="slip-title">
+          <form id="setup" novalidate>
+            <h2 id="slip-title">Votre archive</h2>
+
+            <div class="field">
+              <label for="name">Nom</label>
+              <div class="with-suffix">
+                <input id="name" type="text" autocomplete="off" spellcheck="false" maxlength="200" />
+                <span aria-hidden="true">.zip</span>
+                <button type="button" class="quiet icon-only" id="new-name" title="Nom daté" aria-label="Remplacer par un nom daté"><span data-icon="refresh-cw"></span></button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="label" id="destination-label">Destination</span>
+              <div class="destination">
+                <output id="destination" aria-labelledby="destination-label"></output>
+                <button type="button" class="quiet" id="change-destination">Changer</button>
+              </div>
+            </div>
+
+            <fieldset class="field">
+              <legend class="label">Compression</legend>
+              <div class="segmented wide" id="level">
+                <label><input type="radio" name="level" value="store" /><span>Aucune</span></label>
+                <label><input type="radio" name="level" value="fast" /><span>Rapide</span></label>
+                <label><input type="radio" name="level" value="normal" /><span>Normale</span></label>
+                <label><input type="radio" name="level" value="max" /><span>Maximale</span></label>
+              </div>
+            </fieldset>
+
+            <dl id="totals" aria-live="polite">
+              <div><dt>Contenu</dt><dd id="total-size"></dd></div>
+              <div><dt>Fichiers</dt><dd id="total-files"></dd></div>
+              <div class="strong"><dt>Archive estimée</dt><dd id="total-archive"></dd></div>
+              <div><dt>Durée estimée</dt><dd id="total-time"></dd></div>
+              <div><dt>Espace libre</dt><dd id="free-space"></dd></div>
+            </dl>
+
+            <p id="notice" class="notice" role="status" hidden></p>
+            <p id="setup-error" class="error" role="alert" hidden></p>
+            <button type="submit" class="primary" id="start">Créer l’archive</button>
+            <p class="muted small">L’archive n’est pas chiffrée : gardez-la en lieu sûr.</p>
+          </form>
+
+          <section id="running" hidden></section>
+
+          <section id="done" aria-labelledby="done-title" hidden>
+            <p id="done-icon" class="outcome-icon"></p>
+            <h2 id="done-title" tabindex="-1"></h2>
+            <p id="done-text"></p>
+            <dl>
+              <div class="strong"><dt>Archive</dt><dd id="done-size"></dd></div>
+              <div><dt>Contenu</dt><dd id="done-content"></dd></div>
+              <div><dt>Fichiers</dt><dd id="done-files"></dd></div>
+              <div><dt>Durée</dt><dd id="done-time"></dd></div>
+            </dl>
+            <details id="issues" class="fold problems"></details>
+            <p id="done-notes" class="muted small"></p>
+            <p id="done-error" class="error" role="alert" hidden></p>
+            <button type="button" class="primary" id="reveal">Afficher dans l’Explorateur</button>
+            <button type="button" id="again">Préparer une autre archive</button>
+          </section>
+        </aside>
+      </div>
+
+      <div id="restore-panel" role="tabpanel" aria-labelledby="tab-restore" hidden>
+        <section id="choose" aria-labelledby="choose-title">
+          <div class="heading">
+            <h2 id="choose-title" tabindex="-1">Quelle archive voulez-vous ouvrir ?</h2>
+            <button type="button" class="quiet" id="refresh-archives"><span data-icon="refresh-cw"></span>Actualiser</button>
+            <button type="button" class="quiet" id="other-archive"><span data-icon="folder-open"></span>Ouvrir une autre archive</button>
+          </div>
+          <div id="open-failure" class="error" role="alert" hidden>
+            <p></p>
+            <button type="button" id="reveal-refused">Afficher dans l’Explorateur</button>
+          </div>
+          <p id="opening" class="muted" role="status"></p>
+          <section class="group" aria-labelledby="archives-title">
+            <div class="group-title"><h3 id="archives-title"></h3></div>
+            <p id="archives-error" class="error" role="alert" hidden></p>
+            <ul id="archives" class="rows"></ul>
+            <p id="no-archive" class="empty muted" hidden>Aucune archive ArchiveMe dans ce dossier. La vôtre est peut-être sur une clé USB ou un autre disque : utilisez « Ouvrir une autre archive ».</p>
+          </section>
+        </section>
+
+        <div id="opened" class="view" hidden>
+          <section id="archived" aria-labelledby="items-title">
+            <div class="heading">
+              <h2 id="items-title" tabindex="-1">Que voulez-vous restaurer ?</h2>
+              <button type="button" class="quiet" id="select-items">Tout sélectionner</button>
+            </div>
+            <div id="items"></div>
+          </section>
+          <aside id="restore-slip" class="slip" aria-labelledby="opened-title">
+            <form id="restore-setup" novalidate>
+              <h2 id="opened-title">Archive ouverte</h2>
+              <p id="opened-name"></p>
+              <dl aria-live="polite">
+                <div><dt>Créée le</dt><dd id="opened-date"></dd></div>
+                <div><dt>Éléments choisis</dt><dd id="chosen-items"></dd></div>
+                <div><dt>Fichiers</dt><dd id="chosen-files"></dd></div>
+                <div class="strong"><dt>Contenu</dt><dd id="chosen-size"></dd></div>
+              </dl>
+              <p id="opened-notice" class="notice" hidden></p>
+              <fieldset class="field options" id="where">
+                <legend class="label">Où les restaurer ?</legend>
+                <label><input type="radio" name="where" value="home" /><span>À leur emplacement d’origine</span></label>
+                <label><input type="radio" name="where" value="separate" /><span>Dans un dossier à part</span></label>
+              </fieldset>
+              <section id="placement" aria-labelledby="placement-title" hidden>
+                <h3 id="placement-title">Emplacement de vos dossiers</h3>
+                <p id="placement-notice" class="notice" role="status" hidden></p>
+                <ul id="folder-places" class="places"></ul>
+              </section>
+              <div id="elsewhere" class="small" aria-live="polite" hidden></div>
+              <div class="field" id="separate">
+                <span class="label" id="restore-folder-label">Dossier à part</span>
+                <div class="destination">
+                  <output id="restore-folder" aria-labelledby="restore-folder-label"></output>
+                  <button type="button" class="quiet" id="change-restore-folder" aria-label="Changer le dossier de restauration">Changer</button>
+                </div>
+                <p class="muted small">Espace libre : <span id="restore-free"></span></p>
+                <p id="separate-error" class="error" role="alert" hidden></p>
+              </div>
+              <p id="restore-notice" class="notice severe" role="status" hidden></p>
+              <p id="opened-error" class="error" role="alert" hidden></p>
+              <button type="submit" class="primary" id="check-restore"></button>
+              <p class="muted small">Rien n’est écrit, remplacé ni supprimé avant votre accord.</p>
+              <button type="button" id="close-archive">Choisir une autre archive</button>
+              <button type="button" class="quiet" id="reveal-opened">Afficher l’archive dans l’Explorateur</button>
+            </form>
+
+            <section id="restore-running" hidden></section>
+
+            <section id="restore-review" aria-labelledby="restore-review-title" hidden>
+              <h2 id="restore-review-title" tabindex="-1">Vérifiez avant de restaurer</h2>
+              <p id="review-text"></p>
+              <p id="trust" class="notice">Ne restaurez que des archives en qui vous avez confiance : certains fichiers changent le comportement de vos programmes.</p>
+              <fieldset id="conflicts" class="field options" hidden>
+                <legend id="conflicts-title"></legend>
+                <label><input type="radio" name="conflicts" value="keep" />Garder les miens</label>
+                <label><input type="radio" name="conflicts" value="replace" />Remplacer par ceux de l’archive</label>
+                <label><input type="radio" name="conflicts" value="keepBoth" />Garder les deux</label>
+                <div role="status">
+                  <p id="conflicts-help" class="help"></p>
+                  <p id="conflicts-final" class="notice" hidden></p>
+                </div>
+                <details id="final-files" class="fold problems"></details>
+              </fieldset>
+              <p id="passwords" class="notice" hidden>Si cette archive vient d’un autre ordinateur ou d’un autre compte Windows, les mots de passe enregistrés dans Chrome seront sans doute illisibles.</p>
+              <div id="applications"></div>
+              <ul id="review-items" class="places"></ul>
+              <dl>
+                <div class="strong"><dt>À restaurer</dt><dd id="review-absent"></dd></div>
+                <div><dt>Données</dt><dd id="review-bytes"></dd></div>
+                <div><dt>Déjà en place, identiques</dt><dd id="review-identical"></dd></div>
+                <div><dt>Différents des vôtres</dt><dd id="review-different"></dd></div>
+                <div><dt>Impossibles à restaurer</dt><dd id="review-refused"></dd></div>
+              </dl>
+              <details id="different-files" class="fold problems"></details>
+              <details id="refused-files" class="fold problems"></details>
+              <div class="decision">
+                <p id="review-error" class="error" role="alert" hidden></p>
+                <button type="button" class="primary" id="start-restore"></button>
+                <button type="button" id="back-to-choice">Modifier mes choix</button>
+              </div>
+            </section>
+
+            <section id="restore-done" aria-labelledby="restore-done-title" hidden>
+              <p id="restore-done-icon" class="outcome-icon"></p>
+              <h2 id="restore-done-title" tabindex="-1"></h2>
+              <p id="restore-done-text"></p>
+              <dl>
+                <div class="strong"><dt>Fichiers restaurés</dt><dd id="restored-files"></dd></div>
+                <div><dt>Données</dt><dd id="restored-bytes"></dd></div>
+                <div><dt>Déjà en place, identiques</dt><dd id="identical-files"></dd></div>
+                <div><dt>Différents, laissés tels quels</dt><dd id="kept-files"></dd></div>
+                <div><dt>Remplacés</dt><dd id="replaced-files"></dd></div>
+                <div><dt>Gardés en double</dt><dd id="twice-files"></dd></div>
+                <div><dt>Non restaurés</dt><dd id="unrestored-files"></dd></div>
+                <div><dt>Durée</dt><dd id="restore-time"></dd></div>
+              </dl>
+              <details id="restore-problems" class="fold problems"></details>
+              <p id="restore-done-notes" class="notice" hidden></p>
+              <p id="restore-done-error" class="error" role="alert" hidden></p>
+              <ul id="restored-places" class="places"></ul>
+              <button type="button" class="primary" id="reveal-restored">Afficher dans l’Explorateur</button>
+              <button type="button" id="restore-again">Revenir à l’archive</button>
+            </section>
+          </aside>
+        </div>
+      </div>
     </main>
 
     <dialog id="confirm-close" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Une sauvegarde est en cours</h2>
-      <p>Si vous quittez maintenant, elle sera annulée et l’archive incomplète supprimée.</p>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
       <div class="actions">
-        <button type="button" id="confirm-quit" class="danger">Annuler la sauvegarde et quitter</button>
-        <button type="button" id="confirm-stay" class="primary" autofocus>Continuer la sauvegarde</button>
+        <button type="button" id="confirm-quit" class="danger"></button>
+        <button type="button" id="confirm-stay" class="primary" autofocus></button>
       </div>
     </dialog>
   </body>

@@ -22,13 +22,15 @@ pub enum Reason {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Issue {
+    /// Index of the item it belongs to, in the plan and in the manifest.
+    pub item: usize,
     pub path: PathBuf,
     pub reason: Reason,
     pub detail: String,
 }
 
 impl Issue {
-    pub fn from_io(path: &Path, error: &io::Error) -> Self {
+    pub fn from_io(item: usize, path: &Path, error: &io::Error) -> Self {
         // Win32 codes: 32/33 sharing and lock violations, 358..=404 cloud files.
         let reason = match (error.raw_os_error(), error.kind()) {
             (Some(32 | 33), _) => Reason::Locked,
@@ -37,6 +39,6 @@ impl Issue {
             (_, io::ErrorKind::NotFound) => Reason::Vanished,
             _ => Reason::Other,
         };
-        Self { path: path.to_path_buf(), reason, detail: error.to_string() }
+        Self { item, path: path.to_path_buf(), reason, detail: error.to_string() }
     }
 }

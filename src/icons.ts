@@ -1,6 +1,6 @@
 /** Lucide icons, inlined so they follow the text colour. Always decorative. */
 const files = import.meta.glob<string>(
-  "/node_modules/lucide-static/icons/{folder,monitor,download,star,history,globe,code-xml,git-branch,file-pen,terminal,square-terminal,notebook-pen,book-open,sticky-note,mail,file-spreadsheet,file-text,key-round,network,plus,x,refresh-cw,circle-check,triangle-alert,circle-alert,sun,moon,sun-moon}.svg",
+  "/node_modules/lucide-static/icons/{folder,monitor,download,star,history,globe,code-xml,git-branch,file-pen,terminal,square-terminal,notebook-pen,book-open,sticky-note,mail,file-spreadsheet,file-text,key-round,network,plus,x,refresh-cw,circle-check,triangle-alert,circle-alert,sun,moon,sun-moon,archive,archive-restore,file-archive,folder-open}.svg",
   { eager: true, query: "?raw", import: "default" },
 );
 

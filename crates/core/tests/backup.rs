@@ -1,13 +1,16 @@
 //! End-to-end behaviour of the core on a throwaway user profile.
 
+mod common;
+
 use archiveme_core::{
     archive::{self, BackupError, Level, Phase, Progress, Report},
-    catalog::Locations,
+    catalog::{self, Kind},
     destination, estimate,
     issue::Reason,
-    plan::{self, Plan, Selection},
+    plan::Selection,
     settings::{Settings, Theme},
 };
+use common::{Profile, folders, presets};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -16,54 +19,6 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
-use tempfile::TempDir;
-
-struct Profile {
-    dir: TempDir,
-    locations: Locations,
-    out: PathBuf,
-}
-
-impl Profile {
-    fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let locations = Locations::under(&dir.path().join("home"));
-        let out = dir.path().join("out");
-        fs::create_dir_all(&out).unwrap();
-        Self { dir, locations, out }
-    }
-
-    fn file(&self, path: &str, content: impl AsRef<[u8]>) -> PathBuf {
-        let path = self.locations.home.join(path);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, content).unwrap();
-        path
-    }
-
-    fn plan(&self, selection: &Selection) -> Plan {
-        plan::build(selection, &self.locations, &self.out, &AtomicBool::new(false)).unwrap()
-    }
-
-    fn back_up(&self, selection: &Selection) -> Report {
-        archive::create(
-            self.plan(selection),
-            &self.out,
-            "test",
-            Level::Normal,
-            &AtomicBool::new(false),
-            &|_| {},
-        )
-        .unwrap()
-    }
-}
-
-fn presets(ids: &[&str]) -> Selection {
-    Selection { presets: ids.iter().map(|s| s.to_string()).collect(), ..Selection::default() }
-}
-
-fn folders(paths: &[&Path]) -> Selection {
-    Selection { folders: paths.iter().map(|p| p.to_path_buf()).collect(), ..Selection::default() }
-}
 
 fn contents(report: &Report) -> BTreeMap<String, Vec<u8>> {
     let mut zip = zip::ZipArchive::new(File::open(&report.path).unwrap()).unwrap();
@@ -77,6 +32,11 @@ fn contents(report: &Report) -> BTreeMap<String, Vec<u8>> {
         })
         .filter(|(name, _)| name != archive::MANIFEST)
         .collect()
+}
+
+fn manifest(report: &Report) -> serde_json::Value {
+    let mut zip = zip::ZipArchive::new(File::open(&report.path).unwrap()).unwrap();
+    serde_json::from_reader(zip.by_name(archive::MANIFEST).unwrap()).unwrap()
 }
 
 fn names(report: &Report) -> Vec<String> {
@@ -138,6 +98,43 @@ fn wildcard_presets_are_saved() {
             "Pense-bêtes/Microsoft.MicrosoftStickyNotes_8we/LocalState/plum.sqlite",
             "PyCharm (réglages)/PyCharm2025.3/o.xml",
             "PyCharm (réglages)/PyCharm2026.1/o.xml",
+        ]
+    );
+}
+
+/// Without `profiles.ini`, Firefox does not know which profile to open.
+#[test]
+fn firefox_is_saved_with_the_file_that_names_its_profile() {
+    let p = Profile::new();
+    p.file(r"AppData\Roaming\Mozilla\Firefox\profiles.ini", "Path=Profiles/a.default");
+    p.file(r"AppData\Roaming\Mozilla\Firefox\Profiles\a.default\places.sqlite", "p");
+    assert_eq!(
+        names(&p.back_up(&presets(&["firefox"]))),
+        ["Firefox/Profiles/a.default/places.sqlite", "Firefox/profiles.ini"]
+    );
+}
+
+#[test]
+fn what_a_restore_left_is_not_saved_again() {
+    let p = Profile::new();
+    p.file(r"Documents\a.txt", "a");
+    p.file(r"Documents\~archiveme.partial", "half a file");
+    p.file(r"Documents\sub\~archiveme.partial\x\y", "half a folder");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm1\o.xml", "new");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm1 (avant restauration)\o.xml", "old");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm1 (avant restauration 2)\o.xml", "older");
+    // Its new data never came: this is all there is.
+    p.file(r"AppData\Roaming\JetBrains\PyCharm2 (avant restauration)\o.xml", "only");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm1 (perso)\o.xml", "mine");
+    let saved = names(&p.back_up(&presets(&["documents", "pycharm-config"])));
+    let files: Vec<_> = saved.into_iter().filter(|n| !n.ends_with('/')).collect();
+    assert_eq!(
+        files,
+        [
+            "Documents/a.txt",
+            "PyCharm (réglages)/PyCharm1 (perso)/o.xml",
+            "PyCharm (réglages)/PyCharm1/o.xml",
+            "PyCharm (réglages)/PyCharm2 (avant restauration)/o.xml",
         ]
     );
 }
@@ -345,14 +342,133 @@ fn the_manifest_tells_where_things_came_from() {
     let p = Profile::new();
     p.file(".gitconfig", "x");
     let report = p.back_up(&presets(&["git"]));
-    let mut zip = zip::ZipArchive::new(File::open(&report.path).unwrap()).unwrap();
-    let manifest: serde_json::Value =
-        serde_json::from_reader(zip.by_name(archive::MANIFEST).unwrap()).unwrap();
+    let manifest = manifest(&report);
     assert_eq!(manifest["files"], 1);
     assert_eq!(manifest["sources"][0]["archivePath"], "Configuration Git/.gitconfig");
     assert_eq!(
         manifest["sources"][0]["originalPath"],
         p.locations.home.join(".gitconfig").to_str().unwrap()
+    );
+}
+
+#[test]
+fn an_archive_identifies_its_presets() {
+    let p = Profile::new();
+    p.file(r"Documents\a.txt", "12345");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm2025.3\o.xml", "a");
+    p.file(r"AppData\Roaming\JetBrains\PyCharm2026.1\o.xml", "bc");
+    let manifest = manifest(&p.back_up(&presets(&["documents", "pycharm-config", "chrome"])));
+    assert_eq!(manifest["format"], 1);
+    // One item each, even when an application has several versions; none for
+    // what this computer does not have.
+    assert_eq!(
+        manifest["items"],
+        serde_json::json!([
+            { "preset": "documents", "files": 1, "bytes": 5, "unsaved": 0, "excluded": 0 },
+            { "preset": "pycharm-config", "files": 2, "bytes": 3, "unsaved": 0, "excluded": 0 },
+        ])
+    );
+    let sources = manifest["sources"].as_array().unwrap();
+    let owners: Vec<_> = sources.iter().map(|s| s["item"].as_u64().unwrap()).collect();
+    assert_eq!(owners, [0, 1, 1]);
+}
+
+/// Another person's profile has another path: what matters is where the folder
+/// was inside it.
+#[test]
+fn an_archive_identifies_custom_folders() {
+    let p = Profile::new();
+    let inside = p.file(r"Projets\Maison\plan.txt", "abc").parent().unwrap().to_path_buf();
+    let outside = p.dir.path().join("elsewhere");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("b.txt"), "b").unwrap();
+    // Windows ignores case, and so must the comparison with the profile.
+    let shouted = PathBuf::from(inside.to_str().unwrap().to_uppercase());
+    let manifest = manifest(&p.back_up(&folders(&[&shouted, &outside])));
+    assert_eq!(
+        manifest["items"],
+        serde_json::json!([
+            { "folder": { "path": shouted, "inProfile": r"PROJETS\MAISON" }, "files": 1, "bytes": 3, "unsaved": 0, "excluded": 0 },
+            { "folder": { "path": outside, "inProfile": null }, "files": 1, "bytes": 1, "unsaved": 0, "excluded": 0 },
+        ])
+    );
+}
+
+#[test]
+fn an_archive_tells_which_item_each_unsaved_file_belongs_to() {
+    let p = Profile::new();
+    p.file(r"Documents\ok.txt", "ok");
+    let project = p.file(r"Projet\ok.txt", "ok").parent().unwrap().to_path_buf();
+    let locked = p.file(r"Projet\open.db", "busy");
+    let _held = fs::OpenOptions::new().read(true).share_mode(0).open(&locked).unwrap();
+    let selection =
+        Selection { presets: vec!["documents".into()], ..folders(&[project.as_path()]) };
+    let manifest = manifest(&p.back_up(&selection));
+    let unsaved: Vec<_> =
+        manifest["items"].as_array().unwrap().iter().map(|i| i["unsaved"].clone()).collect();
+    assert_eq!(unsaved, [0, 1]);
+    assert_eq!(manifest["notSaved"][0]["path"], locked.to_str().unwrap());
+    assert_eq!(manifest["notSaved"][0]["item"], 1);
+}
+
+#[test]
+fn an_item_folded_into_another_is_not_listed() {
+    let p = Profile::new();
+    p.file(r"Documents\OneNote Notebooks\n.one", "note");
+    let inner = p.file(r"Documents\Perso\a.txt", "a").parent().unwrap().to_path_buf();
+    let selection = Selection {
+        presets: vec!["onenote".into(), "documents".into()],
+        ..folders(&[inner.as_path()])
+    };
+    let manifest = manifest(&p.back_up(&selection));
+    assert_eq!(
+        manifest["items"],
+        serde_json::json!([{ "preset": "documents", "files": 2, "bytes": 5, "unsaved": 0, "excluded": 0 }])
+    );
+    assert_eq!(manifest["sources"][0]["item"], 0);
+}
+
+/// Restoring file by file would break an application's data, and replacing a
+/// system file is never right: a preset in the wrong list does real damage.
+#[test]
+fn every_preset_says_how_it_can_be_restored() {
+    let of = |kind| {
+        let presets = catalog::PRESETS.iter().filter(|p| p.kind == kind);
+        presets.map(|p| p.id).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        of(Kind::Application),
+        [
+            "firefox",
+            "chrome",
+            "vscode",
+            "pycharm-config",
+            "pycharm-local",
+            "notepadpp",
+            "putty",
+            "obsidian",
+            "sticky-notes",
+            "outlook-local",
+        ]
+    );
+    assert_eq!(of(Kind::SeparateFolder), ["hosts"]);
+    assert_eq!(
+        of(Kind::Documents),
+        [
+            "documents",
+            "desktop",
+            "downloads",
+            "favorites",
+            "recent",
+            "git",
+            "powershell-history",
+            "onenote",
+            "outlook-documents",
+            "excel-recovery",
+            "word-recovery",
+            "keepass-documents",
+            "keepass-desktop",
+        ]
     );
 }
 
@@ -398,6 +514,29 @@ fn the_last_backup_is_found_whatever_its_name() {
     assert!(destination::inspect(&p.out).last_backup.is_none());
     p.back_up(&presets(&["documents"]));
     assert_eq!(destination::inspect(&p.out).last_backup.unwrap().name, "test.zip");
+}
+
+#[test]
+fn archives_are_listed_newest_first() {
+    let p = Profile::new();
+    let archive = |name: &str, content: &[u8], age: u64| {
+        let path = p.out.join(name);
+        fs::write(&path, content).unwrap();
+        let time = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+        File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+    };
+    archive("old.zip", b"Created by ArchiveMe", 300);
+    archive("new.zip", b"..Created by ArchiveMe", 100);
+    archive("backup_20250102_030405.zip", b"version 1", 200);
+    archive("photos.zip", b"someone else's", 0);
+    archive("half.zip.partial", b"Created by ArchiveMe", 0);
+
+    let found = destination::archives(&p.out).unwrap();
+    let names: Vec<_> = found.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["new.zip", "backup_20250102_030405.zip", "old.zip"]);
+    assert_eq!(found[0].path, p.out.join("new.zip"));
+    assert_eq!(found[0].bytes, 22);
+    assert!(destination::archives(&p.out.join("unplugged")).is_err());
 }
 
 #[test]

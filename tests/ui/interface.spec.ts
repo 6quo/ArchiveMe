@@ -125,8 +125,8 @@ test("progress, then a verified archive", async ({ page, open }) => {
   await page.getByLabel("Nom", { exact: true }).fill("Noël 2026");
   await start(page).click();
   await expect(page.getByRole("heading", { name: "Compression en cours" })).toBeFocused();
-  await expect(page.locator("#percent")).toHaveText("42");
-  await expect(page.locator("#run-files")).toHaveText(/540 \/ 1.284/);
+  await expect(page.locator("#running-percent")).toHaveText("42");
+  await expect(page.locator("#running-files")).toHaveText(/540 \/ 1.284/);
   await expect(page.locator("#sources")).toHaveAttribute("inert", "");
   expect(await lastCall(page, "start_backup")).toMatchObject({ name: "Noël 2026", level: "normal", destination: "C:\\Users\\zoe\\Desktop" });
 
@@ -154,8 +154,8 @@ test("an incomplete backup is never presented as a success", async ({ page, open
       report: {
         ...report,
         issues: [
-          { path: "C:\\Users\\zoe\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies", reason: "locked", detail: "os error 32" },
-          { path: "C:\\Users\\zoe\\Documents\\privé.docx", reason: "accessDenied", detail: "os error 5" },
+          { item: 0, path: "C:\\Users\\zoe\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies", reason: "locked", detail: "os error 32" },
+          { item: 0, path: "C:\\Users\\zoe\\Documents\\privé.docx", reason: "accessDenied", detail: "os error 5" },
         ],
         excluded: 1,
         previousBackups: 3,
@@ -187,12 +187,12 @@ test("closing during a backup asks first", async ({ page, open }) => {
   await expect(page.getByRole("button", { name: "Continuer la sauvegarde" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
-  expect(await calls(page, "cancel_backup")).toHaveLength(0);
+  expect(await calls(page, "cancel_job")).toHaveLength(0);
 
   await page.evaluate(() => window.emitTauri("close-requested"));
   await page.getByRole("button", { name: "Annuler la sauvegarde et quitter" }).click();
   await expect.poll(async () => (await calls(page, "quit")).length).toBe(1);
-  expect(await calls(page, "cancel_backup")).toHaveLength(1);
+  expect(await calls(page, "cancel_job")).toHaveLength(1);
 });
 
 test("the whole flow works from the keyboard", async ({ page, open }) => {
@@ -228,7 +228,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("#notice")).toBeVisible();
     await audit("setup");
     await start(page).click();
-    await expect(page.locator("#percent")).toHaveText("42");
+    await expect(page.locator("#running-percent")).toHaveText("42");
     await audit("running");
     await page.evaluate(() => window.emitTauri("close-requested"));
     await audit("dialog");
@@ -238,7 +238,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await open({
       settings: { theme: "system", level: "normal", destination: null, selection: { presets: ["chrome"], folders: [], exclusions: [] } },
-      outcome: { report: { ...report, excluded: 2, issues: [{ path: "C:\\Users\\zoe\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies", reason: "locked", detail: "" }] } },
+      outcome: { report: { ...report, excluded: 2, issues: [{ item: 0, path: "C:\\Users\\zoe\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies", reason: "locked", detail: "" }] } },
     });
     await start(page).click();
     await page.getByRole("heading", { name: /incomplète/ }).waitFor();

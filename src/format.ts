@@ -1,5 +1,5 @@
 /** French wording of sizes, durations, dates and errors. */
-import type { Failure, Reason } from "./api";
+import type { Elsewhere, Failure, ProblemReason, Reason, Unplaced } from "./api";
 
 const UNITS = ["o", "Ko", "Mo", "Go", "To"];
 
@@ -47,12 +47,42 @@ export function when(timestamp: number, now = new Date()): string {
   return `il y a ${days} jours`;
 }
 
+export const date = (timestamp: number) =>
+  new Date(timestamp).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+
 export const REASONS: Record<Reason, string> = {
   locked: "ouvert par un autre programme",
   accessDenied: "accès refusé",
   vanished: "supprimé entre-temps",
   cloudUnavailable: "resté dans le cloud, téléchargement impossible",
   other: "lecture impossible",
+};
+
+export const PROBLEMS: Record<ProblemReason, string> = {
+  damaged: "endommagé dans l’archive",
+  unsafeName: "nom refusé par sécurité",
+  protected: "emplacement protégé : Windows, programmes ou démarrage automatique",
+  taken: "autre chose porte déjà ce nom à cet endroit",
+  changed: "apparu, modifié ou supprimé depuis la vérification, donc laissé tel quel",
+  link: "un lien vers un autre dossier se trouve sur le chemin",
+  locked: "déjà en place, mais ouvert par un autre programme",
+  accessDenied: "accès refusé",
+  notRecycled: "laissé tel quel : la Corbeille ne l’a pas accepté",
+  inBin: "votre version est dans la Corbeille, mais celle de l’archive n’a pas pu prendre sa place",
+  open: "application ouverte, donc passée : vos données n’ont pas été touchées. Fermez-la, puis relancez la restauration",
+  aside: "vos données n’ont pas pu reprendre leur place. Elles sont entières dans",
+  oldAside: "remplacé, mais les anciennes données n’ont pas pu partir. Elles sont restées dans",
+  write: "écriture impossible",
+};
+
+export const ELSEWHERE: Record<Elsewhere, string> = {
+  systemFile: "fichier de Windows, à recopier vous-même si vous en avez besoin",
+  unknown: "l’archive ne permet pas de savoir où il va sur cet ordinateur",
+};
+
+export const UNPLACED: Record<Unplaced, string> = {
+  missing: "Son disque ou son dossier d’origine n’est pas sur cet ordinateur.",
+  protected: "Il était dans un emplacement protégé, où rien n’est jamais restauré.",
 };
 
 const FAILURES: Record<string, string> = {
@@ -63,13 +93,27 @@ const FAILURES: Record<string, string> = {
   corrupt: "L’archive relue ne correspond pas aux fichiers d’origine. Elle a été supprimée.",
   notAFolder: "Ce dossier est introuvable.",
   systemFolder: "Ce dossier contient Windows ou en fait partie : il ne peut pas être sauvegardé.",
-  busy: "Une sauvegarde est déjà en cours.",
+  busy: "Une sauvegarde ou une restauration est déjà en cours. Attendez qu’elle se termine.",
+  protectedFolder: "Ce dossier est réservé à Windows, aux programmes ou au démarrage automatique : choisissez-en un autre.",
+  undecided: "Cet élément n’a pas d’emplacement sur cet ordinateur : choisissez-en un, ou ne le restaurez pas.",
+  overlap:
+    "Ils iraient au même endroit, ou l’un dans l’autre. Changez l’emplacement d’un de vos dossiers, ou ne restaurez que l’un des deux.",
+  nothingToRestore: "Il n’y a aucun fichier à restaurer dans cette sélection.",
+  noSpace: "Il n’y a pas assez de place sur le disque. Rien n’a été écrit.",
   settings: "Vos préférences n’ont pas pu être enregistrées.",
+  unreadable: "Impossible de lire ce fichier. A-t-il été déplacé, ou son disque débranché ?",
+  damaged: "Ce fichier n’est pas une archive lisible. Il est endommagé, ou sa copie a été interrompue.",
+  version1:
+    "Cette archive vient d’ArchiveMe 1, qui ne notait pas d’où venaient les fichiers. Ils sont bien dedans : ouvrez-la dans l’Explorateur pour les recopier.",
+  foreign:
+    "Cette archive n’a pas été créée par ArchiveMe, ou elle vient de sa version 1. Ouvrez-la dans l’Explorateur pour recopier ce qu’elle contient.",
+  tooRecent: "Cette archive vient d’une version plus récente d’ArchiveMe. Mettez ArchiveMe à jour pour l’ouvrir.",
   reveal: "Impossible d’ouvrir l’Explorateur à cet endroit.",
 };
 
 export function failure({ kind, detail }: Failure): string {
   const known = FAILURES[kind];
   if (!known) return `Une erreur inattendue est survenue : ${detail}`;
+  if (kind === "noSpace") return known.replace("le disque", `le disque ${detail}`);
   return kind === "write" ? `${known} (${detail})` : known;
 }

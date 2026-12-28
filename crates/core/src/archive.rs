@@ -3,12 +3,13 @@
 use crate::{
     issue::Issue,
     paths::wildcard_match,
-    plan::{Plan, PlannedFile, Source},
+    plan::{Item, Plan, PlannedFile},
 };
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write},
+    ops::ControlFlow,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -26,11 +27,13 @@ use zip::{
 
 /// Describes the backup from inside the archive, so it can be restored by hand.
 pub const MANIFEST: &str = "archiveme.json";
+/// Raised only when an older ArchiveMe could misread the manifest.
+pub(crate) const MANIFEST_FORMAT: u64 = 1;
 /// ZIP comment. Being the last bytes of the file, it is cheap to look for.
-const SIGNATURE: &str = "Created by ArchiveMe";
+pub(crate) const SIGNATURE: &str = "Created by ArchiveMe";
 /// Files up to this size are compressed in parallel, in memory.
 const IN_MEMORY_LIMIT: u64 = 4 * 1024 * 1024;
-const CHUNK: usize = 1024 * 1024;
+pub(crate) const CHUNK: usize = 1024 * 1024;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +62,7 @@ impl Level {
 pub enum Phase {
     Compressing,
     Verifying,
+    Restoring,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -137,15 +141,21 @@ pub(crate) fn worker_count() -> usize {
     thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8)
 }
 
+/// Version 1 left nothing in its archives to know them by, except this name.
+/// Later versions use it too.
+pub(crate) fn has_default_name(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    wildcard_match("backup_????????_??????.zip", &name)
+        && name[7..name.len() - 4].bytes().all(|b| b.is_ascii_digit() || b == b'_')
+}
+
 /// True for archives written by this application, and for those named by v1.
 pub fn is_archiveme_archive(path: &Path) -> bool {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     if !wildcard_match("*.zip", &name) {
         return false;
     }
-    if wildcard_match("backup_????????_??????.zip", &name)
-        && name[7..name.len() - 4].bytes().all(|b| b.is_ascii_digit() || b == b'_')
-    {
+    if has_default_name(path) {
         return true;
     }
     let tail = || -> io::Result<Vec<u8>> {
@@ -158,7 +168,7 @@ pub fn is_archiveme_archive(path: &Path) -> bool {
     tail().is_ok_and(|bytes| bytes == SIGNATURE.as_bytes())
 }
 
-struct Reporter<'a> {
+pub(crate) struct Reporter<'a> {
     notify: &'a (dyn Fn(Progress) + Sync),
     last: Mutex<Option<Instant>>,
     phase: Phase,
@@ -169,7 +179,12 @@ struct Reporter<'a> {
 }
 
 impl<'a> Reporter<'a> {
-    fn new(notify: &'a (dyn Fn(Progress) + Sync), phase: Phase, bytes: u64, files: u64) -> Self {
+    pub(crate) fn new(
+        notify: &'a (dyn Fn(Progress) + Sync),
+        phase: Phase,
+        bytes: u64,
+        files: u64,
+    ) -> Self {
         Self {
             notify,
             last: Mutex::new(None),
@@ -181,7 +196,7 @@ impl<'a> Reporter<'a> {
         }
     }
 
-    fn advance(&self, bytes: u64, files: u64, current: &str) {
+    pub(crate) fn advance(&self, bytes: u64, files: u64, current: &str) {
         let done_bytes = self.bytes.fetch_add(bytes, Ordering::Relaxed) + bytes;
         let done_files = self.files.fetch_add(files, Ordering::Relaxed) + files;
         let Ok(mut last) = self.last.try_lock() else { return };
@@ -254,7 +269,7 @@ pub fn create(
         source_bytes: written.bytes,
         seconds: started.elapsed().as_secs_f64(),
         issues: written.issues,
-        excluded: plan.excluded,
+        excluded: plan.excluded.iter().sum(),
         previous_backups: plan.previous_backups,
     })
 }
@@ -262,7 +277,19 @@ pub fn create(
 struct Written {
     files: u64,
     bytes: u64,
+    /// Files and bytes of each item, in the order of the plan's items.
+    items: Vec<(u64, u64)>,
     issues: Vec<Issue>,
+}
+
+impl Written {
+    fn add(&mut self, file: &PlannedFile, bytes: u64) {
+        self.files += 1;
+        self.bytes += bytes;
+        let (files, total) = &mut self.items[file.item];
+        *files += 1;
+        *total += bytes;
+    }
 }
 
 enum Packed {
@@ -280,7 +307,12 @@ fn write(
     let reporter = Reporter::new(notify, Phase::Compressing, plan.bytes, plan.files.len() as u64);
     let mut zip = ZipWriter::new(BufWriter::with_capacity(CHUNK, file));
     zip.set_comment(SIGNATURE)?;
-    let mut written = Written { files: 0, bytes: 0, issues: plan.issues.clone() };
+    let mut written = Written {
+        files: 0,
+        bytes: 0,
+        items: vec![(0, 0); plan.items.len()],
+        issues: plan.issues.clone(),
+    };
 
     for dir in &plan.empty_dirs {
         zip.add_directory(dir.as_str(), SimpleFileOptions::default())?;
@@ -316,8 +348,7 @@ fn write(
                     Packed::Ready(prepared) => {
                         let bytes = prepared.uncompressed_size();
                         zip.add_prepared_file(prepared)?;
-                        written.files += 1;
-                        written.bytes += bytes;
+                        written.add(file, bytes);
                     }
                     Packed::Unreadable(issue) => written.issues.push(issue),
                 }
@@ -342,7 +373,7 @@ fn write(
     }
 
     zip.start_file(MANIFEST, options(None, Path::new(MANIFEST), Level::Normal))?;
-    zip.write_all(&manifest(&plan.sources, &written)?)?;
+    zip.write_all(&manifest(plan, &written)?)?;
     let file = zip.finish()?.into_inner().map_err(io::IntoInnerError::into_error)?;
     file.sync_all()?;
     Ok(written)
@@ -371,7 +402,7 @@ fn pack(file: &PlannedFile, level: Level) -> Result<Packed, ZipError> {
             &data,
         )
         .map(Packed::Ready),
-        Err(error) => Ok(Packed::Unreadable(Issue::from_io(&file.path, &error))),
+        Err(error) => Ok(Packed::Unreadable(Issue::from_io(file.item, &file.path, &error))),
     }
 }
 
@@ -387,7 +418,7 @@ fn stream<W: Write + Seek>(
     let mut input = match File::open(&file.path) {
         Ok(input) => input,
         Err(error) => {
-            written.issues.push(Issue::from_io(&file.path, &error));
+            written.issues.push(Issue::from_io(file.item, &file.path, &error));
             reporter.advance(file.size, 1, &file.archive_path);
             return Ok(());
         }
@@ -414,81 +445,147 @@ fn stream<W: Write + Seek>(
             Err(error) => {
                 // A truncated copy would look like a good one: drop the entry.
                 zip.abort_file()?;
-                written.issues.push(Issue::from_io(&file.path, &error));
+                written.issues.push(Issue::from_io(file.item, &file.path, &error));
                 reporter.advance(file.size - reported, 1, &file.archive_path);
                 return Ok(());
             }
         }
     }
-    written.files += 1;
-    written.bytes += copied;
+    written.add(file, copied);
     reporter.advance(file.size - reported, 1, &file.archive_path);
     Ok(())
 }
 
-fn manifest(sources: &[Source], written: &Written) -> Result<Vec<u8>, BackupError> {
+#[derive(Serialize)]
+struct ItemRecord<'a> {
+    #[serde(flatten)]
+    item: &'a Item,
+    files: u64,
+    bytes: u64,
+    unsaved: usize,
+    excluded: u64,
+}
+
+fn manifest(plan: &Plan, written: &Written) -> Result<Vec<u8>, BackupError> {
+    let items: Vec<_> = plan
+        .items
+        .iter()
+        .zip(&written.items)
+        .enumerate()
+        .map(|(index, (item, &(files, bytes)))| ItemRecord {
+            item,
+            files,
+            bytes,
+            unsaved: written.issues.iter().filter(|issue| issue.item == index).count(),
+            excluded: plan.excluded[index],
+        })
+        .collect();
     serde_json::to_vec_pretty(&serde_json::json!({
         "application": "ArchiveMe",
+        "format": MANIFEST_FORMAT,
         "version": env!("CARGO_PKG_VERSION"),
         "createdAt": chrono::Local::now().to_rfc3339(),
+        "origin": plan.origin,
         "files": written.files,
         "bytes": written.bytes,
-        "sources": sources,
+        "items": items,
+        "sources": plan.sources,
         "notSaved": written.issues,
     }))
     .map_err(|e| BackupError::Write(e.to_string()))
 }
 
-/// Reads every entry back; the ZIP reader checks each CRC-32 at end of entry.
+/// Reads the whole archive back before it is given its name.
 fn verify(
     path: &Path,
     cancel: &AtomicBool,
     notify: &(dyn Fn(Progress) + Sync),
 ) -> Result<(), BackupError> {
-    let corrupt = |e: &dyn std::fmt::Display| BackupError::Corrupt(e.to_string());
-    let open = || -> Result<_, BackupError> {
-        ZipArchive::new(BufReader::with_capacity(CHUNK, File::open(path)?)).map_err(|e| corrupt(&e))
-    };
-    let mut first = open()?;
-    let count = first.len();
+    let corrupt = |e: ZipError| BackupError::Corrupt(e.to_string());
+    let mut zip = ZipArchive::new(BufReader::new(File::open(path)?)).map_err(corrupt)?;
+    let entries: Vec<usize> = (0..zip.len()).collect();
     let mut total = 0;
-    for i in 0..count {
-        total += first.by_index_raw(i).map_err(|e| corrupt(&e))?.size();
+    for &index in &entries {
+        total += zip.by_index_raw(index).map_err(corrupt)?.size();
     }
-    let reporter = Reporter::new(notify, Phase::Verifying, total, count as u64);
-    let next = AtomicUsize::new(0);
-    let failed = AtomicBool::new(false);
+    let reporter = Reporter::new(notify, Phase::Verifying, total, entries.len() as u64);
+    let damage = Mutex::new(None);
+    let stop_at_first = |_, found| match found {
+        Found::Damaged(detail) => {
+            *damage.lock().unwrap() = Some(detail);
+            ControlFlow::Break(())
+        }
+        _ => ControlFlow::Continue(()),
+    };
+    read_back(path, &entries, &reporter, cancel, &|_| None, &stop_at_first).map_err(corrupt)?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(BackupError::Cancelled);
+    }
+    damage.into_inner().unwrap().map_or(Ok(()), |detail| Err(BackupError::Corrupt(detail)))
+}
 
-    let check = |mut archive: ZipArchive<BufReader<File>>| -> Result<(), BackupError> {
-        let mut buffer = vec![0; CHUNK];
-        while !failed.load(Ordering::Relaxed) {
-            let index = next.fetch_add(1, Ordering::Relaxed);
-            if index >= count {
+/// What reading an entry in full showed.
+pub(crate) enum Found {
+    Damaged(String),
+    Intact,
+    /// Intact, and identical or not to the file it was compared with, unless
+    /// that file could not be read.
+    Compared(io::Result<bool>),
+}
+
+/// Reads entries in full, in parallel; the ZIP reader checks each CRC-32. Each
+/// is compared with the file `other` gives for it, if any. `found` is told the
+/// result and decides whether to go on. An error means that the archive itself
+/// can no longer be read. Returns early when cancelled.
+pub(crate) fn read_back(
+    path: &Path,
+    entries: &[usize],
+    reporter: &Reporter,
+    cancel: &AtomicBool,
+    other: &(dyn Fn(usize) -> Option<PathBuf> + Sync),
+    found: &(dyn Fn(usize, Found) -> ControlFlow<()> + Sync),
+) -> Result<(), ZipError> {
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    let check = || -> Result<(), ZipError> {
+        let file = BufReader::with_capacity(CHUNK, File::open(path)?);
+        let mut archive = ZipArchive::new(file)?;
+        let mut buffers = [vec![0; CHUNK], vec![0; CHUNK]];
+        while !stop.load(Ordering::Relaxed) && !cancel.load(Ordering::Relaxed) {
+            let Some(&index) = entries.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+            let mut comparison = other(index).map(|path| Comparison::with(&path));
+            let read = read_entry(
+                &mut archive,
+                index,
+                &mut buffers,
+                comparison.as_mut(),
+                reporter,
+                cancel,
+            );
+            // Half read, it proves nothing.
+            if cancel.load(Ordering::Relaxed) {
                 break;
             }
-            let mut entry = archive.by_index(index).map_err(|e| corrupt(&e))?;
-            let name = String::from_utf8_lossy(entry.name_raw()).into_owned();
-            loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err(BackupError::Cancelled);
+            let result = match read {
+                Ok(()) => comparison.map_or(Found::Intact, |c| Found::Compared(c.finish())),
+                Err(ZipError::Io(error)) if is_device_lost(&error) => {
+                    return Err(ZipError::Io(error));
                 }
-                match entry.read(&mut buffer) {
-                    Ok(0) => break,
-                    Ok(n) => reporter.advance(n as u64, 0, &name),
-                    Err(e) => return Err(corrupt(&format!("{name}: {e}"))),
-                }
+                Err(error) => Found::Damaged(error.to_string()),
+            };
+            if found(index, result).is_break() {
+                stop.store(true, Ordering::Relaxed);
             }
-            reporter.advance(0, 1, &name);
         }
         Ok(())
     };
     thread::scope(|scope| {
-        let threads: Vec<_> = (0..worker_count().min(4).min(count))
+        let threads: Vec<_> = (0..worker_count().min(4).min(entries.len()))
             .map(|_| {
                 scope.spawn(|| {
-                    let result = open().and_then(&check);
+                    let result = check();
                     if result.is_err() {
-                        failed.store(true, Ordering::Relaxed);
+                        stop.store(true, Ordering::Relaxed);
                     }
                     result
                 })
@@ -497,10 +594,73 @@ fn verify(
         threads
             .into_iter()
             .map(|t| {
-                t.join().unwrap_or_else(|_| Err(BackupError::Corrupt("reader panicked".into())))
+                t.join().unwrap_or_else(|_| Err(io::Error::other("the reader panicked").into()))
             })
             .collect()
     })
+}
+
+/// Compares a file with content that comes piece by piece.
+struct Comparison {
+    /// `None` once a difference was found.
+    file: io::Result<Option<File>>,
+}
+
+impl Comparison {
+    fn with(path: &Path) -> Self {
+        Self { file: File::open(path).map(Some) }
+    }
+
+    fn next(&mut self, piece: &[u8], buffer: &mut [u8]) {
+        let Ok(Some(file)) = &mut self.file else { return };
+        let buffer = &mut buffer[..piece.len()];
+        match file.read_exact(buffer) {
+            Ok(()) if buffer == piece => {}
+            Ok(()) => self.file = Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => self.file = Ok(None),
+            Err(error) => self.file = Err(error),
+        }
+    }
+
+    fn finish(self) -> io::Result<bool> {
+        let Some(mut file) = self.file? else { return Ok(false) };
+        Ok(file.read(&mut [0])? == 0)
+    }
+}
+
+fn read_entry(
+    archive: &mut ZipArchive<BufReader<File>>,
+    index: usize,
+    [buffer, spare]: &mut [Vec<u8>; 2],
+    mut comparison: Option<&mut Comparison>,
+    reporter: &Reporter,
+    cancel: &AtomicBool,
+) -> Result<(), ZipError> {
+    let mut entry = archive.by_index(index)?;
+    let name = String::from_utf8_lossy(entry.name_raw()).into_owned();
+    let (size, mut read) = (entry.size(), 0);
+    while !cancel.load(Ordering::Relaxed) {
+        let n = entry.read(buffer)?;
+        read += n as u64;
+        // The size it claims is what space is counted by: it must be true.
+        if read > size || (n == 0 && read < size) {
+            return Err(io::Error::other(format!("{name} is not {size} bytes long")).into());
+        }
+        if n == 0 {
+            break;
+        }
+        if let Some(comparison) = &mut comparison {
+            comparison.next(&buffer[..n], spare);
+        }
+        reporter.advance(n as u64, 0, &name);
+    }
+    reporter.advance(0, 1, &name);
+    Ok(())
+}
+
+/// The disk went away, as opposed to a damaged part of it (23 and 1117).
+pub(crate) fn is_device_lost(error: &io::Error) -> bool {
+    error.raw_os_error().is_some_and(|code| !matches!(code, 23 | 1117))
 }
 
 #[cfg(test)]
