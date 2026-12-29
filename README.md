@@ -63,7 +63,7 @@ Needs [Rust](https://rustup.rs), Node.js and the Visual Studio C++ build tools.
 ```powershell
 npm install
 npm run tauri dev      # run
-npm run tauri build    # installer in target/release/bundle/nsis
+npm run installer      # installer in target/release/bundle/nsis, without your user name
 npm run test:core      # Rust tests
 npm run test:ui        # Playwright: interface, scripted backend
 npm run test:app       # Playwright: real application, throwaway profile

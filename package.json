@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
+    "installer": "node scripts/installer.mjs",
     "test:core": "cargo test --workspace",
     "test:ui": "playwright test --project=ui",
     "test:app": "tauri build --debug --no-bundle && playwright test --project=app"
